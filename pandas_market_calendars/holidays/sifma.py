@@ -135,6 +135,25 @@ DayBeforeGoodFridayPotentialPost2020 = Holiday(
     offset=[Easter(), Day(-3)],
 )
 
+# Exceptions to the Thru 2020 rules above, removed from them in the calendar class.
+# Sources: SIFMA Holiday Recommendations 1996-2019 (December 2018), and the SIFMA press release of
+# March 9, 2015 that confirmed a 12:00 PM early close on Friday, April 3, 2015.
+# Good Friday early close instead of a full close
+GoodFriday12pmEarlyCloseAdhoc = [
+    Timestamp("1999-04-02"),
+    Timestamp("2010-04-02"),
+    Timestamp("2012-04-06"),
+    Timestamp("2015-04-03"),
+]
+GoodFriday11amEarlyCloseAdhoc = [Timestamp("2007-04-06")]
+# No early close on the Thursday before Good Friday
+DayBeforeGoodFridayNoEarlyCloseAdhoc = [
+    Timestamp("1996-04-04"),
+    Timestamp("2007-04-05"),
+    Timestamp("2010-04-01"),
+    Timestamp("2012-04-05"),
+]
+
 ##################################################
 # US Memorial Day (Decoration Day) May 30
 #    Closed every year since 1873
