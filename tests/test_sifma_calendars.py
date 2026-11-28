@@ -567,6 +567,12 @@ def test_jp_substitute_holidays():
     assert pd.Timestamp("2026-09-22") not in schedule.index  # Silver Week bridge holiday
 
 
+def test_jp_new_year_bank_holidays():
+    schedule = sifma_jp.schedule("2024-01-01", "2026-01-31")
+    for date in ["2024-01-02", "2024-01-03", "2025-01-02", "2025-01-03", "2026-01-02"]:
+        assert pd.Timestamp(date) not in schedule.index
+
+
 def test_jp_uk_holiday_early_closes():
     # Easter Monday is an early close in Japan, not a full close
     schedule = sifma_jp.schedule("2023-01-01", "2026-12-31", tz="Asia/Tokyo")
