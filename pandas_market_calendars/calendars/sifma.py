@@ -34,6 +34,8 @@ from pandas_market_calendars.holidays.sifma import (
     FridayChristmasEve,
     GoodFridayPotentialPost2020,  # Potential dates, filtered later
     GoodFridayThru2020,
+    JapanBankHolidayJan2,
+    JapanBankHolidayJan3,
     MartinLutherKingJr,
     ThursdayBeforeUSIndependenceDay2pmEarlyClose,
     UKBoxingDay,
@@ -335,6 +337,8 @@ class SIFMAJPExchangeCalendar(MarketCalendar):
         return AbstractHolidayCalendar(
             rules=[
                 UKNewYearsDay,
+                JapanBankHolidayJan2,
+                JapanBankHolidayJan3,
                 JapanComingOfAgeDay,
                 MartinLutherKingJr,
                 JapanNationalFoundationDay,

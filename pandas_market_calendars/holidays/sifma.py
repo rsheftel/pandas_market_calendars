@@ -351,3 +351,24 @@ UKWeekendBoxingDay = Holiday(
     day=28,
     days_of_week=(MONDAY, TUESDAY),
 )
+
+
+############################################################################
+# Japan Specific Holidays
+############################################################################
+
+# Japanese banks close on Jan 2 and Jan 3. When either is a Monday it is
+# already closed as the UK New Year's Day observance.
+JapanBankHolidayJan2 = Holiday(
+    "Bank Holiday",
+    month=1,
+    day=2,
+    days_of_week=(TUESDAY, WEDNESDAY, THURSDAY, FRIDAY),
+)
+
+JapanBankHolidayJan3 = Holiday(
+    "Bank Holiday",
+    month=1,
+    day=3,
+    days_of_week=(TUESDAY, WEDNESDAY, THURSDAY, FRIDAY),
+)
