@@ -14,6 +14,7 @@ Change Log
 - Fixed date_range_htf dropping the aligned end date for multi-day strides (PR #529)
 - Added NASDAQ_23_5 and NYSE_Arca calendars with the 23/5 overnight session starting 2026-12-07; Nasdaq's night session ends at 03:55 ET, NYSE Arca runs to 04:00 (PR #531)
 - Closed SIFMA JP on Japanese substitute and bridge holidays, including 2026-05-06 (Constitution Day observed) and 2026-09-22 (Silver Week bridge holiday) (PR #533)
+- Closed SIFMA JP on the Jan 2 and Jan 3 bank holidays when they fall Tuesday to Friday (PR #540)
 
 5.6.1 (11/13/2026)
 ~~~~~~~~~~~~~~~~~~
