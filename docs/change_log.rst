@@ -7,6 +7,7 @@ Change Log
 - Treated the UK Summer Bank Holiday as a 15:00 JST early close rather than a full close on SIFMA JP (PR #537)
 - Opened NSE on 33 days between 1996 and 2005 that were wrongly listed as closed (PR #539)
 - Closed SIFMA JP on the Jan 2 and Jan 3 bank holidays when they fall Tuesday to Friday (PR #540)
+- Treated five pre-2021 Good Fridays on SIFMA US as early closes rather than full closes, matching SIFMA recommendations (PR #541)
 
 5.7.0 (11/25/2026)
 ~~~~~~~~~~~~~~~~~~
