@@ -27,11 +27,14 @@ from pandas_market_calendars.holidays.sifma import (
     ChristmasEveThursday2pmEarlyClose,
     DayAfterThanksgiving2pmEarlyClose,
     DayBeforeGoodFriday2pmEarlyCloseThru2020,
+    DayBeforeGoodFridayNoEarlyCloseAdhoc,
     DayBeforeGoodFridayPotentialPost2020,  # Potential dates, filtered later
     DayBeforeUSIndependenceDay2pmEarlyClose,
     # --- End Good Friday Rules --- #
     DayBeforeUSMemorialDay2pmEarlyClose,
     FridayChristmasEve,
+    GoodFriday11amEarlyCloseAdhoc,
+    GoodFriday12pmEarlyCloseAdhoc,
     GoodFridayPotentialPost2020,  # Potential dates, filtered later
     GoodFridayThru2020,
     JapanBankHolidayJan2,
@@ -146,6 +149,18 @@ class SIFMAUSExchangeCalendar(MarketCalendar):
         thurs_before_gf_2pm_early_closes = [
             thurs for thurs in potential_thurs_dates if not is_first_friday(thurs + pd.Timedelta(days=1))
         ]
+
+        # Thru 2020: full close with a 2pm early close the day before, except for the listed adhoc dates
+        gf_early_closes_thru_2020 = GoodFriday12pmEarlyCloseAdhoc + GoodFriday11amEarlyCloseAdhoc
+        gf_full_holidays += [
+            d for d in GoodFridayThru2020.dates(calc_start, calc_end) if d not in gf_early_closes_thru_2020
+        ]
+        gf_12pm_early_closes += GoodFriday12pmEarlyCloseAdhoc
+        thurs_before_gf_2pm_early_closes += [
+            thurs
+            for thurs in DayBeforeGoodFriday2pmEarlyCloseThru2020.dates(calc_start, calc_end)
+            if thurs not in DayBeforeGoodFridayNoEarlyCloseAdhoc
+        ]
         return gf_full_holidays, gf_12pm_early_closes, thurs_before_gf_2pm_early_closes
 
     @property
@@ -155,7 +170,6 @@ class SIFMAUSExchangeCalendar(MarketCalendar):
                 USNewYearsDay,
                 MartinLutherKingJr,
                 USPresidentsDay,
-                GoodFridayThru2020,
                 USMemorialDay,
                 USJuneteenthAfter2022,
                 USIndependenceDay,
@@ -179,7 +193,6 @@ class SIFMAUSExchangeCalendar(MarketCalendar):
                 time(14),
                 AbstractHolidayCalendar(
                     rules=[
-                        DayBeforeGoodFriday2pmEarlyCloseThru2020,
                         DayBeforeUSMemorialDay2pmEarlyClose,
                         DayBeforeUSIndependenceDay2pmEarlyClose,
                         ThursdayBeforeUSIndependenceDay2pmEarlyClose,
@@ -203,6 +216,10 @@ class SIFMAUSExchangeCalendar(MarketCalendar):
             (
                 time(14),  # SIFMA rule specifies 2:00 PM ET
                 thurs_before_gf_2pm_early_closes,
+            ),
+            (
+                time(11),
+                GoodFriday11amEarlyCloseAdhoc,
             ),
         ]
 
