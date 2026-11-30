@@ -296,3 +296,21 @@ def test_mark_session_edge_case():
         ),
         mcal.mark_session(sched, dt, closed="left"),
     )
+
+
+def test_mark_session_after_daylight_saving_fall_back() -> None:
+    tz = ZoneInfo("America/New_York")
+    schedule = pd.DataFrame(
+        {
+            "market_open": pd.DatetimeIndex(["2025-11-02 22:00"], tz=tz),
+            "market_close": pd.DatetimeIndex(["2025-11-02 23:30"], tz=tz),
+        },
+        index=pd.DatetimeIndex(["2025-11-02"]),
+    )
+    timestamps = pd.DatetimeIndex(["2025-11-02 22:30", "2025-11-02 23:15", "2025-11-02 23:30"], tz=tz)
+
+    right = mcal.mark_session(schedule, timestamps, closed="right").astype("string")
+    left = mcal.mark_session(schedule, timestamps, closed="left").astype("string")
+
+    assert_series_equal(right, pd.Series(["rth", "rth", "rth"], index=timestamps, dtype="string"))
+    assert_series_equal(left, pd.Series(["rth", "rth", "closed"], index=timestamps, dtype="string"))
