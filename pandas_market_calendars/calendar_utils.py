@@ -1202,6 +1202,11 @@ def _cal_WMQY_range(
                     _dr_end = _dr_end + pd.Timedelta("1D")
             else:
                 _dr_end = normalized_end if end >= roll_func(normalized_end) else end
+                # The weekly anchor day is the day after the period ends (e.g. Sunday after a Saturday),
+                # so include it here, otherwise the final week is dropped when end is its last trading day.
+                # Anchors rolled back past end are trimmed below.
+                if "W-" in freq and _dr_end == normalized_end:
+                    _dr_end = _dr_end + pd.Timedelta("1D")
 
     _range = pd.date_range(_dr_start, _dr_end, periods, freq).to_series().apply(roll_func)
 
