@@ -999,6 +999,26 @@ def test_date_range_start_end(tz):
     )
 
 
+def test_date_range_end_aligns_to_last_session():
+    # The DST change moves the 2020-03-09 open from 14:30 to 13:30 UTC, so the 2h grid of the
+    # first session no longer lines up with the grid of the last one
+    cal = mcal.get_calendar("NYSE")
+    schedule = cal.schedule("2020-03-06", "2020-03-09")
+    expected = pd.DatetimeIndex(
+        [
+            "2020-03-06 16:30",
+            "2020-03-06 18:30",
+            "2020-03-06 20:30",
+            "2020-03-06 21:00",
+            "2020-03-09 15:30",
+        ],
+        tz="UTC",
+    )
+
+    assert_index_equal(mcal.date_range(schedule, "2h", end="2020-03-09 17:00"), expected)
+    assert_index_equal(mcal.date_range(schedule, "2h", end="2020-03-09 17:00", periods=2), expected[-2:])
+
+
 @pytest.mark.parametrize("tz", ["America/New_York", "Asia/Ulaanbaatar", "UTC"])
 def test_date_range_catch_periods_err(tz):
     cal = FakeETHCalendar()
