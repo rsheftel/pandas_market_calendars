@@ -22,6 +22,27 @@ from tests.test_market_calendar import FakeBreakCalendar, FakeCalendar, FakeETHC
 # region ---- ---- ---- Date Range LTF ---- ---- ----
 
 
+@pytest.mark.parametrize("timezone", ["UTC", "America/New_York", "Europe/Berlin"])
+@pytest.mark.parametrize("numeric_bound", ["start", "end"])
+def test_date_range_posix_bounds(timezone: str, numeric_bound: str) -> None:
+    schedule = mcal.get_calendar("NYSE").schedule("2024-01-03", "2024-01-03", tz=timezone)
+    first_bar = schedule["market_open"].iat[0] + pd.Timedelta(hours=1)
+    second_bar = first_bar + pd.Timedelta(hours=1)
+    end = second_bar + pd.Timedelta(milliseconds=500)
+    expected = pd.DatetimeIndex([first_bar, second_bar])
+    assert_index_equal(mcal.date_range(schedule, "1h", closed="both", start=first_bar, end=end), expected)
+
+    actual = mcal.date_range(
+        schedule,
+        "1h",
+        closed="both",
+        start=int(first_bar.timestamp()) if numeric_bound == "start" else first_bar,
+        end=end.timestamp() if numeric_bound == "end" else end,
+    )
+
+    assert_index_equal(actual, expected)
+
+
 def test_date_range_exceptions():
     cal = FakeCalendar(open_time=datetime.time(9), close_time=datetime.time(11, 30))
     schedule = cal.schedule("2021-01-05", "2021-01-05")
