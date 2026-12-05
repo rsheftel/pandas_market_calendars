@@ -432,15 +432,16 @@ def date_range(
 
     :param start: Optional [String, Int/float (POSIX seconds) or pd.Timestamp] of the desired start time.
         :If left as None then the start-time of the the Schedule is used.
-        :If no TZ info is given it will be interpreted in the same timezone as the first column
-        of the schedule
+        :Timezone-naive strings and timestamps use the first schedule column's timezone.
+        Numeric POSIX seconds are absolute UTC instants.
         :Start can be a Day and Time, but the returned index will still be aligned to the underlying
         schedule. e.g. Session = [9:30am, 12pm], frequency=7min, start=9:45am. Underlying session
          = [9:30, 9:37, 9:44, 9:51, ...] => returned DatetimeIndex = [9:51, ...]
 
     :param end: Optional [String, Int/float (POSIX seconds) or pd.Timestamp] of the desired end time.
         :If left as None then the end-time of the the Schedule is used.
-        :If no TZ info is given it will be interpreted in the same timezone as the first column
+        :Timezone-naive strings and timestamps use the first schedule column's timezone.
+        Numeric POSIX seconds are absolute UTC instants.
         **Note: The time given is an absolute value. i.e. end="2020-01-01" == "2020-01-01 00:00"
         returning times prior to Midnight of "2019-12-31", not to the EOD of "2020-01-01"
 
@@ -570,19 +571,23 @@ def _make_session_list(
 
 
 def _standardize_times(
-    schedule: pd.DataFrame, start: pd.Timestamp | None, end: pd.Timestamp | None, periods: int | None, tz: Any
+    schedule: pd.DataFrame, start: DateRangeInput | None, end: DateRangeInput | None, periods: int | None, tz: Any
 ) -> tuple[pd.Timestamp | None, pd.Timestamp | None, int | None]:
     "Standardize start and end into a timestamp of the relevant timezone"
+
+    def as_timestamp(bound: DateRangeInput) -> pd.Timestamp:
+        if isinstance(bound, (int, float)):
+            # POSIX timestamps measure elapsed seconds from the UTC epoch.
+            return pd.Timestamp(bound, unit="s", tz="UTC").tz_convert(tz)
+        timestamp = pd.Timestamp(bound)
+        return timestamp.tz_localize(tz) if timestamp.tz is None else timestamp
+
     if all((start, end, periods)):
         periods = None  # Ignore Periods if all 3 params are given.
 
     if start is not None:
-        if isinstance(start, (int, float)):
-            start *= 1_000_000_000
         try:
-            start = pd.Timestamp(start)
-            if start.tz is None:
-                start = start.tz_localize(tz)
+            start = as_timestamp(start)
         except ValueError as e:
             raise ValueError(f"Invalid Time ({start = }) given to date_range()") from e
 
@@ -594,12 +599,8 @@ def _standardize_times(
             )
 
     if end is not None:
-        if isinstance(end, (int, float)):
-            end *= 1_000_000_000
         try:
-            end = pd.Timestamp(end)
-            if end.tz is None and tz is not None:
-                end = end.tz_localize(tz)
+            end = as_timestamp(end)
         except ValueError as e:
             raise ValueError(f"Invalid Time ({end = }) given to date_range()") from e
 
