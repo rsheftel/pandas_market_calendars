@@ -9,6 +9,7 @@ Change Log
 - Closed SIFMA JP on the Jan 2 and Jan 3 bank holidays when they fall Tuesday to Friday (PR #540)
 - Treated five pre-2021 Good Fridays on SIFMA US as early closes rather than full closes, matching SIFMA recommendations (PR #541)
 - Fixed weekly date_range_htf dropping the final complete week when end falls on its last trading day or the following weekend (PR #543)
+- Fixed date_range treating numeric start and end bounds as exchange-local times; they are now read as POSIX seconds in UTC and converted to the schedule timezone (PR #545)
 
 5.7.0 (11/25/2026)
 ~~~~~~~~~~~~~~~~~~
