@@ -58,3 +58,13 @@ def test_post_2022_nov20():
 
     for year in range(2024, 2040):
         assert pd.Timestamp(datetime.date(year, 11, 20), tz="UTC").to_datetime64() in holidays
+
+
+def test_2014_world_cup_opening_day():
+    # 2014-06-12 was a Sao Paulo municipal holiday and BM&FBovespa did not trade
+
+    cal = BMFExchangeCalendar()
+    assert pd.Timestamp("2014-06-12", tz="UTC").to_datetime64() in cal.holidays().holidays
+
+    sessions = cal.valid_days("2014-06-10", "2014-06-13")
+    assert [d.strftime("%Y-%m-%d") for d in sessions] == ["2014-06-10", "2014-06-11", "2014-06-13"]
