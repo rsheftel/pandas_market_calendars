@@ -11,6 +11,7 @@ Change Log
 - Fixed weekly date_range_htf dropping the final complete week when end falls on its last trading day or the following weekend (PR #543)
 - Fixed date_range treating numeric start and end bounds as exchange-local times; they are now read as POSIX seconds in UTC and converted to the schedule timezone (PR #545)
 - Fixed mark_session labeling the end of a session as closed on daylight saving fall-back days when the session closes late in the day (PR #542)
+- Fixed date_range aligning an end inside the last session of a multi-day schedule to the first session's frequency grid instead of the last session's, which could add an off-grid bar or drop a valid one (PR #544)
 
 5.7.0 (11/25/2026)
 ~~~~~~~~~~~~~~~~~~
