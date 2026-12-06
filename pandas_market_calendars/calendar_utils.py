@@ -809,7 +809,8 @@ def _calc_time_series(
         start_aligned = session_start + (ceil((start - session_start) / timestep) * timestep)
         session_times.loc[session_times.index[0], "start"] = start_aligned
     if end is not None and end < session_times.loc[session_times.index[-1], "end"]:
-        session_start = session_times.loc[session_times.index[0], "start"]
+        # Align the end to the timestep grid of the last session, the one being trimmed.
+        session_start = session_times.loc[session_times.index[-1], "start"]
         end_aligned = session_start + (floor((end - session_start) / timestep) * timestep)
         session_times.loc[session_times.index[-1], "end"] = end_aligned
 
