@@ -61,6 +61,13 @@ BoxingDay = Holiday(
 
 UniqueCloses = []
 
+# Y2K: ASX declared 31 December 1999 a non-trading, non-settlement day (ASX media release, 2 July 1999)
+UniqueCloses.append(Timestamp("1999-12-31", tz="UTC"))
+
+# ANZAC Day fell on Sunday 25 April 2010 and ASX closed on Monday 26 April
+# https://web.archive.org/web/20110223195018/http://www.asx.com.au:80/about/asx-trading-calendar-2010.htm
+UniqueCloses.append(Timestamp("2010-04-26", tz="UTC"))
+
 # Easter Tuesday / Public Holiday, as ANZAC Day fell on Easter Monday
 UniqueCloses.append(Timestamp("2011-04-26", tz="UTC"))
 
