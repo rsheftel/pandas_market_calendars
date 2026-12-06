@@ -10,6 +10,7 @@ Change Log
 - Treated five pre-2021 Good Fridays on SIFMA US as early closes rather than full closes, matching SIFMA recommendations (PR #541)
 - Fixed weekly date_range_htf dropping the final complete week when end falls on its last trading day or the following weekend (PR #543)
 - Fixed date_range treating numeric start and end bounds as exchange-local times; they are now read as POSIX seconds in UTC and converted to the schedule timezone (PR #545)
+- Fixed mark_session labeling the end of a session as closed on daylight saving fall-back days when the session closes late in the day (PR #542)
 
 5.7.0 (11/25/2026)
 ~~~~~~~~~~~~~~~~~~
