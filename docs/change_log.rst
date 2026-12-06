@@ -13,6 +13,7 @@ Change Log
 - Fixed mark_session labeling the end of a session as closed on daylight saving fall-back days when the session closes late in the day (PR #542)
 - Fixed date_range aligning an end inside the last session of a multi-day schedule to the first session's frequency grid instead of the last session's, which could add an off-grid bar or drop a valid one (PR #544)
 - Applied ASX regular holidays from 1994 instead of 2011, and closed ASX on 1999-12-31 (Y2K) and 2010-04-26 (ANZAC Day observed) (PR #546)
+- Closed BMF on 2014-06-12 for the World Cup opening match in Sao Paulo (PR #547)
 
 5.7.0 (11/25/2026)
 ~~~~~~~~~~~~~~~~~~
