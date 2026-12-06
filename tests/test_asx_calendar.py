@@ -38,6 +38,35 @@ def test_2022_holidays():
         assert pd.Timestamp(date, tz="UTC") not in good_dates
 
 
+def test_pre_2011_holidays():
+    # 1999/12/31 - Y2K non-trading day
+    # 2008/12/25 - Christmas, 2008/12/26 - Boxing Day
+    # 2009/01/01 - New Year's Day, 2009/04/10 - Good Friday, 2009/04/13 - Easter Monday
+    # 2010/04/02 - Good Friday, 2010/04/26 - ANZAC Day (additional day)
+    # 2010/12/27 - Christmas (additional day), 2010/12/28 - Boxing Day (additional day)
+    # https://web.archive.org/web/20110223195018/http://www.asx.com.au:80/about/asx-trading-calendar-2010.htm
+    # 1994/01/26 - Australia Day, the first year it was fixed on 26 January nationally
+    asx = ASXExchangeCalendar()
+    good_dates = asx.valid_days("1994-01-01", "2010-12-31")
+    closed = ["1994-01-26", "1999-12-31", "2008-12-25", "2008-12-26", "2009-01-01", "2009-04-10", "2009-04-13"]
+    closed += ["2010-04-02", "2010-04-26", "2010-12-27", "2010-12-28"]
+    for date in closed:
+        assert pd.Timestamp(date, tz="UTC") not in good_dates
+
+    # ordinary trading days next to those holidays are still sessions
+    for date in [
+        "1994-01-25",
+        "1999-12-30",
+        "2008-12-24",
+        "2009-04-09",
+        "2010-04-01",
+        "2010-04-06",
+        "2010-04-27",
+        "2010-12-29",
+    ]:
+        assert pd.Timestamp(date, tz="UTC") in good_dates
+
+
 def test_unique_holidays():
     australia_unique_hols_names = ["QEII_DayOfMourning"]
     australia_unique_hols = {i: {"closed": None, "open": None} for i in australia_unique_hols_names}
