@@ -135,6 +135,75 @@ DayBeforeGoodFridayPotentialPost2020 = Holiday(
     offset=[Easter(), Day(-3)],
 )
 
+# Exceptions to the Thru 2020 rules above, removed from them in the calendar class.
+# Sources: SIFMA Holiday Recommendations 1996-2019 (December 2018), and the SIFMA press release of
+# March 9, 2015 that confirmed a 12:00 PM early close on Friday, April 3, 2015.
+# Good Friday early close instead of a full close
+GoodFriday12pmEarlyCloseAdhoc = [
+    Timestamp("1999-04-02"),
+    Timestamp("2010-04-02"),
+    Timestamp("2012-04-06"),
+    Timestamp("2015-04-03"),
+]
+GoodFriday11amEarlyCloseAdhoc = [Timestamp("2007-04-06")]
+# No early close on the Thursday before Good Friday
+DayBeforeGoodFridayNoEarlyCloseAdhoc = [
+    Timestamp("1996-04-04"),
+    Timestamp("2007-04-05"),
+    Timestamp("2010-04-01"),
+    Timestamp("2012-04-05"),
+    # 2015: the March 9, 2015 press release and SIFMA's U.S. Holiday Archive list only the Friday early
+    # close; the 1996-2019 document, which also shows that Friday as a full close, lists the Thursday.
+    # https://www.sifma.org/resources/guides-playbooks/us-holiday-archive
+    Timestamp("2015-04-02"),
+]
+
+############################################################
+# Unscheduled closes recommended by the Bond Market Association (BMA) or SIFMA
+############################################################
+USUnscheduledFullCloseAdhoc = [
+    # September 11 attacks
+    # https://web.archive.org/web/20011005082216/http://www.bondmarkets.com:80/pr/2001/greenstatementon914.shtml
+    Timestamp("2001-09-11"),
+    Timestamp("2001-09-12"),
+    # National Day of Mourning for President Reagan; ISDA guidance quoting the BMA recommendation
+    # https://www.isda.org/a/7ViDE/statementfinaljune112004.pdf
+    Timestamp("2004-06-11"),
+    # Hurricane Sandy
+    # https://www.sifma.org/wp-content/uploads/2017/08/Misc-US-Historical-Holiday-Market-Recommendations-SIFMA.pdf
+    Timestamp("2012-10-30"),
+    # National Day of Mourning for President George H.W. Bush
+    # https://www.sifma.org/news/press-releases/sifma-recommends-full-market-close-wednesday-december-5-in-honor-of-former-president-george-h-w-bush
+    Timestamp("2018-12-05"),
+]
+
+USUnscheduled12pmEarlyCloseAdhoc = [
+    # Hurricane Sandy
+    # https://www.sifma.org/news/press-releases/sifma-early-market-close-recommendations-for-hurricane-sandy-in-the-us-markets
+    Timestamp("2012-10-29"),
+]
+
+USUnscheduled2pmEarlyCloseAdhoc = [
+    # Shortened sessions after the September 11 attacks. The BMA made no early close recommendation
+    # from 2001-09-20 onward.
+    # https://web.archive.org/web/20010918224250/http://www.bondmarkets.com:80/pr/2001/september13.shtml
+    Timestamp("2001-09-13"),
+    # No BMA release found for the 14th; a news report attributes the 2:00 pm close to the BMA
+    # https://archives.starbulletin.com/2001/09/14/business/market.html
+    Timestamp("2001-09-14"),
+    # https://web.archive.org/web/20010919102724/http://www.bondmarkets.com:80/pr/2001/september17.shtml
+    Timestamp("2001-09-17"),
+    # https://web.archive.org/web/20010920103803/http://www.bondmarkets.com:80/pr/2001/september18.shtml
+    Timestamp("2001-09-18"),
+    Timestamp("2001-09-19"),
+    # National Day of Mourning for President Ford
+    # https://mondovisione.com/news/sifma-recommends-early-market-close-on-tuesday-january-2-2007-for-trading-of-us--2011124
+    Timestamp("2007-01-02"),
+    # National Day of Mourning for President Carter
+    # https://www.sifma.org/news/press-releases/sifma-recommends-early-market-close-on-january-9-2025-for-the-national-day-of-mourning-in-honor-of-former-president-carter
+    Timestamp("2025-01-09"),
+]
+
 ##################################################
 # US Memorial Day (Decoration Day) May 30
 #    Closed every year since 1873
@@ -350,4 +419,25 @@ UKWeekendBoxingDay = Holiday(
     month=12,
     day=28,
     days_of_week=(MONDAY, TUESDAY),
+)
+
+
+############################################################################
+# Japan Specific Holidays
+############################################################################
+
+# Japanese banks close on Jan 2 and Jan 3. When either is a Monday it is
+# already closed as the UK New Year's Day observance.
+JapanBankHolidayJan2 = Holiday(
+    "Bank Holiday",
+    month=1,
+    day=2,
+    days_of_week=(TUESDAY, WEDNESDAY, THURSDAY, FRIDAY),
+)
+
+JapanBankHolidayJan3 = Holiday(
+    "Bank Holiday",
+    month=1,
+    day=3,
+    days_of_week=(TUESDAY, WEDNESDAY, THURSDAY, FRIDAY),
 )

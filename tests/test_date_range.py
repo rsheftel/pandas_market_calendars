@@ -22,6 +22,27 @@ from tests.test_market_calendar import FakeBreakCalendar, FakeCalendar, FakeETHC
 # region ---- ---- ---- Date Range LTF ---- ---- ----
 
 
+@pytest.mark.parametrize("timezone", ["UTC", "America/New_York", "Europe/Berlin"])
+@pytest.mark.parametrize("numeric_bound", ["start", "end"])
+def test_date_range_posix_bounds(timezone: str, numeric_bound: str) -> None:
+    schedule = mcal.get_calendar("NYSE").schedule("2024-01-03", "2024-01-03", tz=timezone)
+    first_bar = schedule["market_open"].iat[0] + pd.Timedelta(hours=1)
+    second_bar = first_bar + pd.Timedelta(hours=1)
+    end = second_bar + pd.Timedelta(milliseconds=500)
+    expected = pd.DatetimeIndex([first_bar, second_bar])
+    assert_index_equal(mcal.date_range(schedule, "1h", closed="both", start=first_bar, end=end), expected)
+
+    actual = mcal.date_range(
+        schedule,
+        "1h",
+        closed="both",
+        start=int(first_bar.timestamp()) if numeric_bound == "start" else first_bar,
+        end=end.timestamp() if numeric_bound == "end" else end,
+    )
+
+    assert_index_equal(actual, expected)
+
+
 def test_date_range_exceptions():
     cal = FakeCalendar(open_time=datetime.time(9), close_time=datetime.time(11, 30))
     schedule = cal.schedule("2021-01-05", "2021-01-05")
@@ -999,6 +1020,26 @@ def test_date_range_start_end(tz):
     )
 
 
+def test_date_range_end_aligns_to_last_session():
+    # The DST change moves the 2020-03-09 open from 14:30 to 13:30 UTC, so the 2h grid of the
+    # first session no longer lines up with the grid of the last one
+    cal = mcal.get_calendar("NYSE")
+    schedule = cal.schedule("2020-03-06", "2020-03-09")
+    expected = pd.DatetimeIndex(
+        [
+            "2020-03-06 16:30",
+            "2020-03-06 18:30",
+            "2020-03-06 20:30",
+            "2020-03-06 21:00",
+            "2020-03-09 15:30",
+        ],
+        tz="UTC",
+    )
+
+    assert_index_equal(mcal.date_range(schedule, "2h", end="2020-03-09 17:00"), expected)
+    assert_index_equal(mcal.date_range(schedule, "2h", end="2020-03-09 17:00", periods=2), expected[-2:])
+
+
 @pytest.mark.parametrize("tz", ["America/New_York", "Asia/Ulaanbaatar", "UTC"])
 def test_date_range_catch_periods_err(tz):
     cal = FakeETHCalendar()
@@ -1907,3 +1948,24 @@ def test_date_range_htf_daily_stride_includes_aligned_end():
 
     actual = date_range_htf(calendar, "2D", "2026-11-02", "2026-11-02")
     pd.testing.assert_index_equal(actual, pd.DatetimeIndex(["2026-11-02"]).as_unit("ns"))
+
+
+def test_date_range_htf_weekly_right_includes_final_week():
+    calendar = pd.offsets.CustomBusinessDay()
+
+    # 2026-11-06 is a Friday, the last business day of its week; the weeks ending 11-06 and 11-13 are both complete
+    actual = date_range_htf(calendar, "1W", "2026-11-02", "2026-11-13")
+    pd.testing.assert_index_equal(actual, pd.DatetimeIndex(["2026-11-06", "2026-11-13"]).as_unit("ns"))
+
+    # end on the last business day, then a weekend day after it: the final week is still included
+    for end in ["2026-11-13", "2026-11-14", "2026-11-15"]:
+        actual = date_range_htf(calendar, "1W", "2026-11-02", end)
+        pd.testing.assert_index_equal(actual, pd.DatetimeIndex(["2026-11-06", "2026-11-13"]).as_unit("ns"))
+
+    # end before the week's last business day: the incomplete final week is excluded
+    actual = date_range_htf(calendar, "1W", "2026-11-02", "2026-11-12")
+    pd.testing.assert_index_equal(actual, pd.DatetimeIndex(["2026-11-06"]).as_unit("ns"))
+
+    # an anchor day that is open (WED) is returned when end falls on it
+    actual = date_range_htf(calendar, "1W", "2026-11-02", "2026-11-11", day_anchor="WED")
+    pd.testing.assert_index_equal(actual, pd.DatetimeIndex(["2026-11-04", "2026-11-11"]).as_unit("ns"))

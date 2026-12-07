@@ -138,6 +138,10 @@ AnoNovoDomingo = Holiday(
 
 Constitucionalista2021 = Timestamp("2021-07-09", tz="UTC")
 ConscienciaNegra2021 = Timestamp("2021-11-20", tz="UTC")
+# World Cup opening match day (Sao Paulo municipal holiday, Lei 15.996). BM&FBovespa had no equities or
+# derivatives trading: https://oglobo.globo.com/economia/bmfbovespa-fecha-em-12-de-junho-encurta-pregao-em-demais-dias-de-jogos-do-brasil-12646723
+# https://www.estadao.com.br/economia/mercados/acoes-e-derivativos-nao-serao-negociados-em-12-de-junho/
+CopaDoMundo2014 = Timestamp("2014-06-12", tz="UTC")
 
 
 class BMFExchangeCalendar(MarketCalendar):
@@ -211,7 +215,7 @@ class BMFExchangeCalendar(MarketCalendar):
 
     @property
     def adhoc_holidays(self) -> list[Any]:
-        return [Constitucionalista2021, ConscienciaNegra2021]
+        return [CopaDoMundo2014, Constitucionalista2021, ConscienciaNegra2021]
 
     @property
     def special_opens(self) -> list[Any]:

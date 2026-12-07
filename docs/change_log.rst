@@ -1,6 +1,21 @@
 Change Log
 ==========
 
+5.7.1 (11/26/2026)
+~~~~~~~~~~~~~~~~~~
+- Added Taiwan Futures Exchange calendars: TAIFEX (aliases XTAF, TAIFEX_TX), whose trading day starts with the after-hours session at 15:00 on the previous trading day, and the regular-session TAIFEX_Day (PR #536)
+- Treated the UK Summer Bank Holiday as a 15:00 JST early close rather than a full close on SIFMA JP (PR #537)
+- Opened NSE on 33 days between 1996 and 2005 that were wrongly listed as closed (PR #539)
+- Closed SIFMA JP on the Jan 2 and Jan 3 bank holidays when they fall Tuesday to Friday (PR #540)
+- Treated five pre-2021 Good Fridays on SIFMA US as early closes rather than full closes, matching SIFMA recommendations (PR #541)
+- Fixed weekly date_range_htf dropping the final complete week when end falls on its last trading day or the following weekend (PR #543)
+- Fixed date_range treating numeric start and end bounds as exchange-local times; they are now read as POSIX seconds in UTC and converted to the schedule timezone (PR #545)
+- Fixed mark_session labeling the end of a session as closed on daylight saving fall-back days when the session closes late in the day (PR #542)
+- Fixed date_range aligning an end inside the last session of a multi-day schedule to the first session's frequency grid instead of the last session's, which could add an off-grid bar or drop a valid one (PR #544)
+- Applied ASX regular holidays from 1994 instead of 2011, and closed ASX on 1999-12-31 (Y2K) and 2010-04-26 (ANZAC Day observed) (PR #546)
+- Closed BMF on 2014-06-12 for the World Cup opening match in Sao Paulo (PR #547)
+- Added unscheduled SIFMA US full closes (2001-09-11, 2001-09-12, 2004-06-11, 2012-10-30, 2018-12-05) and early closes for one-off events such as the September 11 reopening, Hurricane Sandy and presidential days of mourning (PR #548)
+
 5.7.0 (11/25/2026)
 ~~~~~~~~~~~~~~~~~~
 - Added HKEX half-day closes at 12:00 on the eves of Christmas, New Year and Lunar New Year (PR #528)

@@ -53,7 +53,7 @@ class ASXExchangeCalendar(MarketCalendar):
     @property
     def regular_holidays(self) -> Any:
         return HolidayCalendar(
-            start_date="2011-01-01",
+            start_date="1994-01-01",
             rules=[
                 OZNewYearsDay,
                 AustraliaDay,
