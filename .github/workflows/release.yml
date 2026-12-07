@@ -88,8 +88,16 @@ jobs:
         run: |
           git config user.name "github-actions"
           git config user.email "github-actions@github.com"
-          git tag v${{ steps.metadata.outputs.version }}
-          git push origin v${{ steps.metadata.outputs.version }}
+          TAG=v${{ steps.metadata.outputs.version }}
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null 2>&1; then
+            git fetch --quiet --no-tags origin "refs/tags/$TAG:refs/tags/$TAG" 2>/dev/null || true
+            if git merge-base --is-ancestor "$TAG^{commit}" HEAD; then
+              echo "Tag $TAG already exists at HEAD or an ancestor of it; skipping tag creation."
+              exit 0
+            fi
+          fi
+          git tag "$TAG"
+          git push origin "$TAG"
 
       - name: Build package with uv
         if: matrix.python-version == '3.14' && matrix.os == 'ubuntu-latest'

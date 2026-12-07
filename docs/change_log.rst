@@ -15,6 +15,7 @@ Change Log
 - Applied ASX regular holidays from 1994 instead of 2011, and closed ASX on 1999-12-31 (Y2K) and 2010-04-26 (ANZAC Day observed) (PR #546)
 - Closed BMF on 2014-06-12 for the World Cup opening match in Sao Paulo (PR #547)
 - Added unscheduled SIFMA US full closes (2001-09-11, 2001-09-12, 2004-06-11, 2012-10-30, 2018-12-05) and early closes for one-off events such as the September 11 reopening, Hurricane Sandy and presidential days of mourning (PR #548)
+- Made the release workflow skip tag creation when the version tag already exists, so a failed publish can be retried
 
 5.7.0 (11/25/2026)
 ~~~~~~~~~~~~~~~~~~
