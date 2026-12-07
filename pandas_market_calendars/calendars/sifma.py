@@ -63,6 +63,9 @@ from pandas_market_calendars.holidays.sifma import (
     USNewYearsEve2pmEarlyClose,
     USPresidentsDay,
     USThanksgivingDay,
+    USUnscheduled2pmEarlyCloseAdhoc,
+    USUnscheduled12pmEarlyCloseAdhoc,
+    USUnscheduledFullCloseAdhoc,
     USVeteransDay,
     # --- Good Friday Rules --- #
     is_first_friday,
@@ -184,7 +187,7 @@ class SIFMAUSExchangeCalendar(MarketCalendar):
     @property
     def adhoc_holidays(self) -> list[Any]:
         gf_full_holidays, _, _ = self._get_dynamic_gf_rules()
-        return gf_full_holidays
+        return [*gf_full_holidays, *USUnscheduledFullCloseAdhoc]
 
     @property
     def special_closes(self) -> list[Any]:
@@ -211,11 +214,11 @@ class SIFMAUSExchangeCalendar(MarketCalendar):
         return [
             (
                 time(12),  # SIFMA rule specifies 12:00 PM ET
-                gf_12pm_early_closes,
+                [*gf_12pm_early_closes, *USUnscheduled12pmEarlyCloseAdhoc],
             ),
             (
                 time(14),  # SIFMA rule specifies 2:00 PM ET
-                thurs_before_gf_2pm_early_closes,
+                [*thurs_before_gf_2pm_early_closes, *USUnscheduled2pmEarlyCloseAdhoc],
             ),
             (
                 time(11),

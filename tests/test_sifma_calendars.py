@@ -1,3 +1,4 @@
+from datetime import time
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -116,6 +117,7 @@ def test_us_2025():
 
     # early closes we expect:
     early_closes = [
+        pd.Timestamp("2025-01-09 2:00PM", tz="America/New_York"),  # National Day of Mourning for President Carter
         pd.Timestamp(
             "2025-04-17 2:00PM", tz="America/New_York"
         ),  # Day before Good Friday (2pm because GF is full holiday)
@@ -407,12 +409,13 @@ def test_us_good_friday_early_closes_thru_2020():
     ]:
         assert _test_verify_early_close_time(schedule, early_close) is True
 
-    # No early close on the Thursday before Good Friday in 1996, 2007, 2010 and 2012
+    # No early close on the Thursday before Good Friday in 1996, 2007, 2010, 2012 and 2015
     for regular_close in [
         pd.Timestamp("1996-04-04 5:30PM", tz="America/New_York"),
         pd.Timestamp("2007-04-05 5:30PM", tz="America/New_York"),
         pd.Timestamp("2010-04-01 5:30PM", tz="America/New_York"),
         pd.Timestamp("2012-04-05 5:30PM", tz="America/New_York"),
+        pd.Timestamp("2015-04-02 5:30PM", tz="America/New_York"),
     ]:
         assert _test_verify_early_close_time(schedule, regular_close) is True
 
@@ -421,6 +424,48 @@ def test_us_good_friday_early_closes_thru_2020():
     assert pd.Timestamp("2014-04-18") not in schedule.index
     assert _test_verify_early_close_time(schedule, pd.Timestamp("1999-04-01 2:00PM", tz="America/New_York")) is True
     assert _test_verify_early_close_time(schedule, pd.Timestamp("2014-04-17 2:00PM", tz="America/New_York")) is True
+
+
+def _us_close_time(date):
+    schedule = sifma_us.schedule(date, date)
+    return None if schedule.empty else schedule.at[pd.Timestamp(date), "market_close"].tz_convert(sifma_us.tz).time()
+
+
+def test_us_unscheduled_full_closes():
+    # September 11 attacks, Reagan day of mourning, Hurricane Sandy, George H.W. Bush day of mourning
+    full_closes = ["2001-09-11", "2001-09-12", "2004-06-11", "2012-10-30", "2018-12-05"]
+    for date in full_closes:
+        assert sifma_us.schedule(date, date).empty, date
+        assert pd.Timestamp(date) not in sifma_us.valid_days(date, date).tz_localize(None)
+
+    # the neighbouring business days stay open until the regular close
+    for date in ["2001-09-10", "2004-06-10", "2018-12-04", "2018-12-06"]:
+        assert _us_close_time(date) == time(17, 30), date
+
+
+def test_us_unscheduled_early_closes():
+    # Arrange: expected close times in America/New_York
+    early_closes = {
+        "2001-09-13": time(14),  # shortened sessions after the September 11 attacks
+        "2001-09-14": time(14),
+        "2001-09-17": time(14),
+        "2001-09-18": time(14),
+        "2001-09-19": time(14),
+        "2007-01-02": time(14),  # Ford day of mourning
+        "2012-10-29": time(12),  # Hurricane Sandy
+        "2025-01-09": time(14),  # Carter day of mourning
+    }
+
+    # Act / Assert
+    for date, close in early_closes.items():
+        assert _us_close_time(date) == close, date
+
+    # the shortened sessions after September 11 stopped on the 19th
+    assert _us_close_time("2001-09-20") == time(17, 30)
+    assert _us_close_time("2001-09-21") == time(17, 30)
+
+    # the open is not affected
+    _test_no_special_opens(sifma_us, "2001-09-01", "2001-09-30")
 
 
 #########################################################################
