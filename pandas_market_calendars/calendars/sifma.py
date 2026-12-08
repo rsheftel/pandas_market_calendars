@@ -27,13 +27,18 @@ from pandas_market_calendars.holidays.sifma import (
     ChristmasEveThursday2pmEarlyClose,
     DayAfterThanksgiving2pmEarlyClose,
     DayBeforeGoodFriday2pmEarlyCloseThru2020,
+    DayBeforeGoodFridayNoEarlyCloseAdhoc,
     DayBeforeGoodFridayPotentialPost2020,  # Potential dates, filtered later
     DayBeforeUSIndependenceDay2pmEarlyClose,
     # --- End Good Friday Rules --- #
     DayBeforeUSMemorialDay2pmEarlyClose,
     FridayChristmasEve,
+    GoodFriday11amEarlyCloseAdhoc,
+    GoodFriday12pmEarlyCloseAdhoc,
     GoodFridayPotentialPost2020,  # Potential dates, filtered later
     GoodFridayThru2020,
+    JapanBankHolidayJan2,
+    JapanBankHolidayJan3,
     MartinLutherKingJr,
     ThursdayBeforeUSIndependenceDay2pmEarlyClose,
     UKBoxingDay,
@@ -58,6 +63,9 @@ from pandas_market_calendars.holidays.sifma import (
     USNewYearsEve2pmEarlyClose,
     USPresidentsDay,
     USThanksgivingDay,
+    USUnscheduled2pmEarlyCloseAdhoc,
+    USUnscheduled12pmEarlyCloseAdhoc,
+    USUnscheduledFullCloseAdhoc,
     USVeteransDay,
     # --- Good Friday Rules --- #
     is_first_friday,
@@ -144,6 +152,18 @@ class SIFMAUSExchangeCalendar(MarketCalendar):
         thurs_before_gf_2pm_early_closes = [
             thurs for thurs in potential_thurs_dates if not is_first_friday(thurs + pd.Timedelta(days=1))
         ]
+
+        # Thru 2020: full close with a 2pm early close the day before, except for the listed adhoc dates
+        gf_early_closes_thru_2020 = GoodFriday12pmEarlyCloseAdhoc + GoodFriday11amEarlyCloseAdhoc
+        gf_full_holidays += [
+            d for d in GoodFridayThru2020.dates(calc_start, calc_end) if d not in gf_early_closes_thru_2020
+        ]
+        gf_12pm_early_closes += GoodFriday12pmEarlyCloseAdhoc
+        thurs_before_gf_2pm_early_closes += [
+            thurs
+            for thurs in DayBeforeGoodFriday2pmEarlyCloseThru2020.dates(calc_start, calc_end)
+            if thurs not in DayBeforeGoodFridayNoEarlyCloseAdhoc
+        ]
         return gf_full_holidays, gf_12pm_early_closes, thurs_before_gf_2pm_early_closes
 
     @property
@@ -153,7 +173,6 @@ class SIFMAUSExchangeCalendar(MarketCalendar):
                 USNewYearsDay,
                 MartinLutherKingJr,
                 USPresidentsDay,
-                GoodFridayThru2020,
                 USMemorialDay,
                 USJuneteenthAfter2022,
                 USIndependenceDay,
@@ -168,7 +187,7 @@ class SIFMAUSExchangeCalendar(MarketCalendar):
     @property
     def adhoc_holidays(self) -> list[Any]:
         gf_full_holidays, _, _ = self._get_dynamic_gf_rules()
-        return gf_full_holidays
+        return [*gf_full_holidays, *USUnscheduledFullCloseAdhoc]
 
     @property
     def special_closes(self) -> list[Any]:
@@ -177,7 +196,6 @@ class SIFMAUSExchangeCalendar(MarketCalendar):
                 time(14),
                 AbstractHolidayCalendar(
                     rules=[
-                        DayBeforeGoodFriday2pmEarlyCloseThru2020,
                         DayBeforeUSMemorialDay2pmEarlyClose,
                         DayBeforeUSIndependenceDay2pmEarlyClose,
                         ThursdayBeforeUSIndependenceDay2pmEarlyClose,
@@ -196,11 +214,15 @@ class SIFMAUSExchangeCalendar(MarketCalendar):
         return [
             (
                 time(12),  # SIFMA rule specifies 12:00 PM ET
-                gf_12pm_early_closes,
+                [*gf_12pm_early_closes, *USUnscheduled12pmEarlyCloseAdhoc],
             ),
             (
                 time(14),  # SIFMA rule specifies 2:00 PM ET
-                thurs_before_gf_2pm_early_closes,
+                [*thurs_before_gf_2pm_early_closes, *USUnscheduled2pmEarlyCloseAdhoc],
+            ),
+            (
+                time(11),
+                GoodFriday11amEarlyCloseAdhoc,
             ),
         ]
 
@@ -335,6 +357,8 @@ class SIFMAJPExchangeCalendar(MarketCalendar):
         return AbstractHolidayCalendar(
             rules=[
                 UKNewYearsDay,
+                JapanBankHolidayJan2,
+                JapanBankHolidayJan3,
                 JapanComingOfAgeDay,
                 MartinLutherKingJr,
                 JapanNationalFoundationDay,
@@ -352,7 +376,6 @@ class SIFMAJPExchangeCalendar(MarketCalendar):
                 USIndependenceDay,
                 JapanMarineDay,
                 JapanMountainDay,
-                UKSummerBank,
                 USLaborDay,
                 JapanRespectForTheAgedDay,
                 JapanAutumnalEquinox,
@@ -383,7 +406,7 @@ class SIFMAJPExchangeCalendar(MarketCalendar):
             (
                 time(15),
                 AbstractHolidayCalendar(
-                    rules=[UKEasterMonday, UKMayDay, UKWeekendChristmas, UKBoxingDay, UKWeekendBoxingDay]
+                    rules=[UKEasterMonday, UKMayDay, UKSummerBank, UKWeekendChristmas, UKBoxingDay, UKWeekendBoxingDay]
                 ),
             )
         ]
