@@ -1631,6 +1631,20 @@ def test_adhoc_sessions():
     assert naive_days.tz is None
     assert pd.Timestamp("2023-11-12") in naive_days
 
+    # Inverted bounds and ranges containing no ad-hoc sessions return base valid_days unchanged
+    assert cal.valid_days("2023-11-14", "2023-11-10").empty
+    no_adhoc_days = cal.valid_days("2023-11-15", "2023-11-17")
+    assert_index_equal(no_adhoc_days, pd.DatetimeIndex(["2023-11-15", "2023-11-16", "2023-11-17"], tz="UTC"))
+
+    # Tz-aware ad-hoc timestamps are normalized safely
+    class TzAwareAdhocCalendar(AdhocSessionCalendar):
+        @property
+        def adhoc_sessions(self):
+            return [pd.Timestamp("2023-11-12", tz="UTC")]
+
+    tz_aware_days = TzAwareAdhocCalendar().valid_days("2023-11-11", "2023-11-13")
+    assert pd.Timestamp("2023-11-12", tz="UTC") in tz_aware_days
+
     sched = cal.schedule("2023-11-10", "2023-11-13", tz="Asia/Calcutta")
     assert pd.Timestamp("2023-11-12") in sched.index
     assert sched.loc["2023-11-12", "market_open"] == pd.Timestamp("2023-11-12 18:15", tz="Asia/Calcutta")
