@@ -1,6 +1,10 @@
 Change Log
 ==========
 
+5.7.2 (12/08/2026)
+~~~~~~~~~~~~~~~~~~
+- Placeholder for upcoming changes
+
 5.7.1 (11/26/2026)
 ~~~~~~~~~~~~~~~~~~
 - Added Taiwan Futures Exchange calendars: TAIFEX (aliases XTAF, TAIFEX_TX), whose trading day starts with the after-hours session at 15:00 on the previous trading day, and the regular-session TAIFEX_Day (PR #536)
