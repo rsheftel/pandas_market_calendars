@@ -5,6 +5,7 @@ Change Log
 ~~~~~~~~~~~~~~~~~~
 - Closed TASE on 2021-03-23 (Knesset election), 2022-05-04 (Memorial Day) and 2024-02-27 (municipal elections), and opened it on 2023-03-08, 2023-10-31 and 2024-03-25 (PR #553)
 - Fixed date_range and date_range_htf not ignoring periods=0 when start and end are both given (PR #554)
+- Fixed the mirrored XSGO calendar having no market close by reading exchange_calendars close times defined as a property (17:00, 16:00 from March, 12:30 on December 24) (PR #555)
 
 5.7.1 (11/26/2026)
 ~~~~~~~~~~~~~~~~~~
