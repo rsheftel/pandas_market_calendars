@@ -103,3 +103,30 @@ def test_half_days_close_at_noon():
     # regular days around them
     for date in ["2026-02-13", "2026-12-23", "2026-12-30"]:
         assert closes[date] == "16:00"
+
+
+def test_pre_2012_trading_hours():
+    # HKEX news release, 3 Mar 2011: https://www.hkex.com.hk/News/News-Release/2011/110303news
+    # until 2011-03-04: 10:00-12:30, 14:30-16:00
+    # from 2011-03-07: 09:30-12:00, 13:30-16:00
+    # from 2012-03-05: 09:30-12:00, 13:00-16:00
+    hkex = HKEXExchangeCalendar()
+    schedule = hkex.schedule("2010-06-01", "2012-06-01", tz="Asia/Hong_Kong")
+    times = schedule.apply(lambda col: col.dt.strftime("%H:%M"))
+
+    expected = {
+        "2010-06-01": ("10:00", "12:30", "14:30", "16:00"),
+        "2011-03-04": ("10:00", "12:30", "14:30", "16:00"),
+        "2011-03-07": ("09:30", "12:00", "13:30", "16:00"),
+        "2011-06-01": ("09:30", "12:00", "13:30", "16:00"),
+        "2012-03-02": ("09:30", "12:00", "13:30", "16:00"),
+        "2012-03-05": ("09:30", "12:00", "13:00", "16:00"),
+        "2012-06-01": ("09:30", "12:00", "13:00", "16:00"),
+    }
+    for date, (market_open, break_start, break_end, market_close) in expected.items():
+        assert times.loc[date].to_dict() == {
+            "market_open": market_open,
+            "break_start": break_start,
+            "break_end": break_end,
+            "market_close": market_close,
+        }
