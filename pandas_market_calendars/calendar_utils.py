@@ -583,7 +583,7 @@ def _standardize_times(
         timestamp = pd.Timestamp(bound)
         return timestamp.tz_localize(tz) if timestamp.tz is None else timestamp
 
-    if all((start, end, periods)):
+    if start is not None and end is not None and periods is not None:
         periods = None  # Ignore Periods if all 3 params are given.
 
     if start is not None:
@@ -996,7 +996,7 @@ def _error_check_htf_range(
     if end is not None:
         end = pd.Timestamp(end).normalize().tz_localize(None)
 
-    if all((start, end, periods)):
+    if start is not None and end is not None and periods is not None:
         periods = None  # Ignore Periods if passed too many params
     if len([param for param in (start, end, periods) if param is not None]) < 2:
         raise ValueError("Date_Range_HTF must be given two of the three following params: (start, end, periods)")

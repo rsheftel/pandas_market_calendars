@@ -1438,7 +1438,22 @@ def test_date_range_closed():
 
 # endregion
 
+def test_date_range_ignores_zero_periods_when_start_and_end_given():
+    schedule = mcal.get_calendar("NYSE").schedule("2024-01-02", "2024-01-10")
+    kwargs = {"start": "2024-01-03", "end": "2024-01-05"}
+    assert_index_equal(
+        mcal.date_range(schedule, "1h", periods=0, **kwargs),
+        mcal.date_range(schedule, "1h", periods=3, **kwargs),
+    )
+
+
 # region ---- ---- ---- Date Range HTF ---- ---- ----
+
+
+def test_date_range_htf_ignores_zero_periods_when_start_and_end_given():
+    cal = FakeCalendar().holidays()
+    expected = date_range_htf(cal, "1D", "2020-01-01", "2020-01-31")
+    assert_index_equal(date_range_htf(cal, "1D", "2020-01-01", "2020-01-31", 0), expected)
 
 
 def test_date_range_htf_exceptions():
