@@ -131,7 +131,8 @@ def mark_session(
 
     # Append on additional Edge-Case Bins so result doesn't include NaNs
     bins = schedule.to_numpy().flatten()
-    bins = np.insert(bins, 0, bins[0].normalize())
+    # Pad before midnight of the first day so a market open exactly at midnight keeps its leading 'closed' bin.
+    bins = np.insert(bins, 0, bins[0].normalize() - pd.Timedelta("1D"))
     # Start from the last boundary so the padding stays after it on a 25-hour day.
     bins = np.append(bins, bins[-1] + pd.Timedelta("1D"))
 
