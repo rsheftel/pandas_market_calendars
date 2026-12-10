@@ -1,10 +1,6 @@
 Change Log
 ==========
 
-Unreleased
-~~~~~~~~~~
-- Updated mainland China market holidays for 2027 using the announced State Council arrangements; SSE and mainland futures calendars now use explicit closures through 2027 and fallback rules from 2028.
-
 5.7.2 (12/08/2026)
 ~~~~~~~~~~~~~~~~~~
 - Closed TASE on 2021-03-23 (Knesset election), 2022-05-04 (Memorial Day) and 2024-02-27 (municipal elections), and opened it on 2023-03-08, 2023-10-31 and 2024-03-25 (PR #553)
@@ -12,6 +8,7 @@ Unreleased
 - Fixed the mirrored XSGO calendar having no market close by reading exchange_calendars close times defined as a property (17:00, 16:00 from March, 12:30 on December 24) (PR #555)
 - Used the pre-2012 HKEX trading hours: 10:00 open with a 12:30-14:30 break until 2011-03-04, a 12:00-13:30 break from 2011-03-07, and the current 12:00-13:00 break from 2012-03-05 (PR #556)
 - Fixed weekly date_range_htf with periods and the default closed="right" returning a week before start or an anchor day after end (PR #557)
+- Added the 2027 mainland China holidays from the State Council arrangements to SSE and the mainland futures calendars, with fallback holiday rules starting in 2028 (PR #558)
 
 5.7.1 (11/26/2026)
 ~~~~~~~~~~~~~~~~~~
