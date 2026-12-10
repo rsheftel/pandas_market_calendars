@@ -166,7 +166,12 @@ _NewYear = Holiday("New Year", month=1, day=1)
 _OVERRIDE_CACHE: dict = {}
 
 
-class OSEDerivativesCalendar(JPXExchangeCalendar):
+class OSEDerivativesMixin:
+    """
+    Night-session engine for OSE calendars. Use as OSEDerivativesMixin, JPXExchangeCalendar.
+    A plain mixin (not a MarketCalendar subclass) so it isn't registered under JPX's aliases.
+    """
+
     # ---- rules -------------------------------------------------------------
 
     SESSIONS: tuple = ()  # ((first trading day, Session), ...), set per product
@@ -235,7 +240,7 @@ class OSEDerivativesCalendar(JPXExchangeCalendar):
         return result
 
 
-class OSEJGBFuturesCalendar(OSEDerivativesCalendar):
+class OSEJGBFuturesCalendar(OSEDerivativesMixin, JPXExchangeCalendar):
     """
     Osaka Exchange (OSE) — JGB Futures & Interest Rate Futures
     (10-Year JGB Futures, 5-Year JGB Futures, 3-Year JGB Futures,
