@@ -162,7 +162,6 @@ def _regular_times(sessions: tuple) -> dict:
     return {k: tuple(v) for k, v in out.items()}
 
 
-_NewYear = Holiday("New Year", month=1, day=1)
 _OVERRIDE_CACHE: dict = {}
 
 
@@ -177,7 +176,6 @@ class OSEDerivativesMixin:
     SESSIONS: tuple = ()  # ((first trading day, Session), ...), set per product
 
     # Night session
-    NO_NIGHT_SESSION_BEFORE = [_NewYear]  # none on the last business day of the year
     NO_NIGHT_SESSION_ADHOC = ["2021-09-17"]  # J-GATE 3.0 migration
 
     OVERRIDE_YEARS = (1985, 2060)
@@ -207,9 +205,7 @@ class OSEDerivativesMixin:
 
         lo, hi = pd.Timestamp(self.OVERRIDE_YEARS[0], 1, 1), pd.Timestamp(self.OVERRIDE_YEARS[1], 12, 31)
         biz = self.valid_days(lo, hi, tz=None)
-        new_years = AbstractHolidayCalendar(rules=self.NO_NIGHT_SESSION_BEFORE).holidays(lo, hi)
-        no_night = {biz[i - 1] for i in biz.searchsorted(new_years) if i > 0}
-        no_night |= {pd.Timestamp(d) for d in self.NO_NIGHT_SESSION_ADHOC}
+        no_night = {pd.Timestamp(d) for d in self.NO_NIGHT_SESSION_ADHOC}
 
         out = {"market_open": {}, "break_start": {}}
 
