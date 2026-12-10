@@ -9,6 +9,7 @@ Change Log
 - Used the pre-2012 HKEX trading hours: 10:00 open with a 12:30-14:30 break until 2011-03-04, a 12:00-13:30 break from 2011-03-07, and the current 12:00-13:00 break from 2012-03-05 (PR #556)
 - Fixed weekly date_range_htf with periods and the default closed="right" returning a week before start or an anchor day after end (PR #557)
 - Added the 2027 mainland China holidays from the State Council arrangements to SSE and the mainland futures calendars, with fallback holiday rules starting in 2028 (PR #558)
+- Fixed mark_session returning NaN instead of closed for a timestamp at the first market open when that open falls exactly on midnight of the schedule's timezone (PR #559)
 
 5.7.1 (11/26/2026)
 ~~~~~~~~~~~~~~~~~~
