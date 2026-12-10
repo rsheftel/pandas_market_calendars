@@ -1,6 +1,10 @@
 Change Log
 ==========
 
+Unreleased
+~~~~~~~~~~
+- Updated mainland China market holidays for 2027 using the announced State Council arrangements; SSE and mainland futures calendars now use explicit closures through 2027 and fallback rules from 2028.
+
 5.7.2 (12/08/2026)
 ~~~~~~~~~~~~~~~~~~
 - Closed TASE on 2021-03-23 (Knesset election), 2022-05-04 (Memorial Day) and 2024-02-27 (municipal elections), and opened it on 2023-03-08, 2023-10-31 and 2024-03-25 (PR #553)

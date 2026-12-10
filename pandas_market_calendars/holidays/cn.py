@@ -625,6 +625,26 @@ all_holidays = [
     Timestamp("2026-10-05"),
     Timestamp("2026-10-06"),
     Timestamp("2026-10-07"),
+    # 2027 holidays
+    # https://paper.people.com.cn/rmrb/pc/content/202611/06/content_30189674.html
+    Timestamp("2027-01-01"),  # New Year
+    Timestamp("2027-02-05"),  # Spring Festival
+    Timestamp("2027-02-08"),
+    Timestamp("2027-02-09"),
+    Timestamp("2027-02-10"),
+    Timestamp("2027-02-11"),
+    Timestamp("2027-02-12"),
+    Timestamp("2027-04-05"),  # Tomb-sweeping Day
+    Timestamp("2027-05-03"),  # Labor Day
+    Timestamp("2027-05-04"),
+    Timestamp("2027-05-05"),
+    Timestamp("2027-06-09"),  # Dragon Boat Festival
+    Timestamp("2027-09-15"),  # Mid-autumn Festival
+    Timestamp("2027-10-01"),  # National Day
+    Timestamp("2027-10-04"),
+    Timestamp("2027-10-05"),
+    Timestamp("2027-10-06"),
+    Timestamp("2027-10-07"),
 ]
 
 # The following holidays are based on Solar terms or Chinese lunisolar calendar,
