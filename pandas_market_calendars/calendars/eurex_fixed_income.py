@@ -1,6 +1,7 @@
 from datetime import time
 from typing import Any
 
+import pandas as pd
 from pandas.tseries.holiday import (
     AbstractHolidayCalendar,
     EasterMonday,
@@ -63,18 +64,48 @@ NewYearsEve = Holiday(
 )
 
 
+_OVERRIDE_CACHE: dict = {}
+
+
 class EUREXFixedIncomeCalendar(MarketCalendar):
     """
-    Trading calendar available here:
-    https://www.eurex.com/resource/blob/3378814/910cf372738890f691bc1bfbccfd3aef/data/tradingcalendar_2023_en.pdf
+    Euro-Bund / Bobl / Schatz / Buxl futures (FGBL, FGBM, FGBS, FGBX).
+
+    https://www.eurex.com/ex-en/trade/trading-calendar
+    Circular 210/05: close 19:00 -> 22:00 from 2005-11-21
+    Circular 088/18: Asian hours from 2018-12-10, open fixed at 08:10 Singapore time
     """
 
     aliases = ["EUREX_Bond"]
 
+    # ---- rules -------------------------------------------------------------
+
+    # Hours (Europe/Berlin)
     regular_market_times = {
-        "market_open": ((None, time(1, 10)), ("2018-12-10", time(8, 0))),
-        "market_close": ((None, time(22)),),
+        "market_open": ((None, time(8, 0)), ("2018-12-10", time(1, 10))),
+        "market_close": ((None, time(19, 0)), ("2005-11-21", time(22, 0))),
     }
+
+    # Asian open: fixed in Singapore time, so 01:10 CET / 02:10 CEST
+    ASIAN_OPEN = time(8, 10)
+    ASIAN_OPEN_TZ = ZoneInfo("Asia/Singapore")
+    ASIAN_OPEN_SINCE = pd.Timestamp("2018-12-10")
+
+    # Holidays
+    HOLIDAYS = [
+        EUREXNewYearsDay,
+        GoodFriday,
+        EasterMonday,
+        MayBank,
+        ChristmasEve,
+        Christmas,
+        BoxingDay,
+        NewYearsEve,
+    ]
+
+    OVERRIDE_YEARS = (2000, 2060)
+
+    # ---- engine ------------------------------------------------------------
 
     @property
     def name(self) -> str:
@@ -86,15 +117,25 @@ class EUREXFixedIncomeCalendar(MarketCalendar):
 
     @property
     def regular_holidays(self) -> Any:
-        return AbstractHolidayCalendar(
-            rules=[
-                EUREXNewYearsDay,
-                GoodFriday,
-                EasterMonday,
-                MayBank,
-                ChristmasEve,
-                Christmas,
-                BoxingDay,
-                NewYearsEve,
-            ]
-        )
+        return AbstractHolidayCalendar(rules=self.HOLIDAYS)
+
+    @property
+    def special_opens_adhoc(self):
+        return self._overrides()["market_open"]
+
+    def _overrides(self) -> dict:
+        if type(self) in _OVERRIDE_CACHE:
+            return _OVERRIDE_CACHE[type(self)]
+
+        days = pd.date_range(self.ASIAN_OPEN_SINCE, pd.Timestamp(self.OVERRIDE_YEARS[1], 12, 31), freq="B")
+        offset = pd.Timedelta(hours=self.ASIAN_OPEN.hour, minutes=self.ASIAN_OPEN.minute)
+        local = (days + offset).tz_localize(self.ASIAN_OPEN_TZ).tz_convert(self.tz).tz_localize(None)
+        regular = self.regular_market_times["market_open"][-1][1]  # open in force since ASIAN_OPEN_SINCE
+
+        opens = pd.Series(local.time, index=days)
+        opens = opens[opens != regular]
+        result = {
+            "market_open": [(t, pd.DatetimeIndex(grp.index)) for t, grp in opens.groupby(opens)],
+        }
+        _OVERRIDE_CACHE[type(self)] = result
+        return result 

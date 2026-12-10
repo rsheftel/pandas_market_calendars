@@ -53,6 +53,20 @@ from pandas_market_calendars.holidays.ca import (
 
 from .tsx import ChristmasEveEarlyClose2010Onwards
 
+ 
+# Montréal Exchange hours history (Eastern time)
+#   2009-09-18  index futures get a 06:00 early session (previously 09:30 open only)
+#   2014-09-12  rates: 06:00 - 16:00
+#   ????-??-??  rates close 16:00 -> 16:30 (between 2014-09-12 and 2018; date unverified)
+#   2018-09-24  index futures close 16:15 -> 16:30 (circular 124-18)
+#   2018-10-09  rates open 06:00 -> 02:00
+#   2019-02-25  index futures early session 06:00 -> 02:00
+#   2021-09-20  rates and index futures open 20:00 the previous evening (Asian hours)
+#   2022-10-03  BAX / CRA back to a 02:00 open (advisory A22-009)
+# https://www.m-x.ca/en/trading/data/trading-hours-and-holidays
+
+RATES_CLOSE_1630_FROM = "2016-01-01"  # UNVERIFIED placeholder, see above
+
 
 class MonExBaseExchangeCalendar(MarketCalendar):
     """
@@ -149,11 +163,20 @@ class MonExRatesExchangeCalendar(MonExBaseExchangeCalendar):
 
 
 class MonExBondExchangeCalendar(MonExRatesExchangeCalendar):
+    """CGZ / CGF / CGB bond futures."""
+
     aliases = ["TMX_Bond", "MonEx_Bond", "CDE_Bond"]
 
     regular_market_times = {
-        "market_open": ((None, time(20, 0), -1),),
-        "market_close": ((None, time(16, 30)),),
+        "market_open": (
+            (None, time(6, 0)),
+            ("2018-10-09", time(2, 0)),
+            ("2021-09-20", time(20, 0), -1),
+        ),
+        "market_close": (
+            (None, time(16, 0)),
+            (RATES_CLOSE_1630_FROM, time(16, 30)),
+        ),
     }
 
     @property
@@ -166,11 +189,21 @@ class MonExBondExchangeCalendar(MonExRatesExchangeCalendar):
 
 
 class MonExStirExchangeCalendar(MonExRatesExchangeCalendar):
+    """BAX / CRA / COA short-term interest rate futures."""
+
     aliases = ["TMX_STIR", "MonEx_STIR", "CDE_STIR"]
 
     regular_market_times = {
-        "market_open": ((None, time(2, 0)),),
-        "market_close": ((None, time(16, 30)),),
+        "market_open": (
+            (None, time(6, 0)),
+            ("2018-10-09", time(2, 0)),
+            ("2021-09-20", time(20, 0), -1),
+            ("2022-10-03", time(2, 0)),
+        ),
+        "market_close": (
+            (None, time(16, 0)),
+            (RATES_CLOSE_1630_FROM, time(16, 30)),
+        ),
     }
 
     @property
@@ -183,11 +216,20 @@ class MonExStirExchangeCalendar(MonExRatesExchangeCalendar):
 
 
 class MonExIndexExchangeCalendar(MonExBaseExchangeCalendar):
+    """SXF / SXM / SCF and sector index futures: early session, break 09:15-09:30, regular session."""
+
     aliases = ["TMX_Index", "MonEx_Index", "CDE_Index"]
 
     regular_market_times = {
-        "market_open": ((None, time(9, 30)),),
-        "market_close": ((None, time(16, 30)),),
+        "market_open": (
+            (None, time(9, 30)),
+            ("2009-09-18", time(6, 0)),
+            ("2019-02-25", time(2, 0)),
+            ("2021-09-20", time(20, 0), -1),
+        ),
+        "break_start": ((None, time(9, 30)), ("2009-09-18", time(9, 15))),  # zero-length before 2009
+        "break_end": ((None, time(9, 30)),),
+        "market_close": ((None, time(16, 15)), ("2018-09-24", time(16, 30))),
     }
 
     @property

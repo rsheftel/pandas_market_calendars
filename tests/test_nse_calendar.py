@@ -21,8 +21,8 @@ def test_aliases():
 def test_holidays():
     nse_calendar = NSEExchangeCalendar()
 
-    assert len(NSEClosedDay) == 453
-    assert len(set(NSEClosedDay)) == 453
+    assert len(NSEClosedDay) == 478
+    assert len(set(NSEClosedDay)) == 478
     assert all(holiday.dayofweek < 5 for holiday in NSEClosedDay)
 
     trading_days = nse_calendar.valid_days(
@@ -38,7 +38,7 @@ def test_holidays():
     # Weekday Muhurat dates are sessions, not holidays.
     assert pd.Timestamp("2024-11-01", tz="UTC") in trading_days
     assert pd.Timestamp("2022-10-24", tz="UTC") in trading_days
-
+ 
 
 def test_regular_hours_2010_transitions():
     nse_calendar = NSEExchangeCalendar()

@@ -1,8 +1,10 @@
+from dataclasses import dataclass
 from datetime import time
 from itertools import chain
-from typing import Any, List
+from typing import Any, List, Optional
 
-from pandas.tseries.holiday import AbstractHolidayCalendar
+import pandas as pd
+from pandas.tseries.holiday import AbstractHolidayCalendar, Holiday
 from zoneinfo import ZoneInfo
 
 from pandas_market_calendars.holidays.jp import *
@@ -120,29 +122,150 @@ class JPXExchangeCalendar(MarketCalendar):
 
 # ---------------------------------------------------------------------------
 # OSE (Osaka Exchange) Derivatives Calendars
-# Appended here as OSE is JPX's derivatives arm, sharing the same holiday set.
 #
-# Sessions (JST = Asia/Tokyo = UTC+9, no DST):
-#
-#   Index futures (Nikkei 225, TOPIX, JPX-Nikkei 400, etc.):
-#     Day session  : 08:45 – 15:45 JST
-#     Night session: 17:00 – 06:00 JST (next calendar day)
-#     Modelled as: open=08:45, break_start=15:45, break_end=17:00,
-#                  close=06:00+1 (next day offset)
-#
-#   JGB Futures / Interest Rate Futures:
-#     Day morning  : 08:45 – 11:02 JST
-#     Day afternoon: 12:30 – 15:02 JST
-#     Night session: 15:30 – 06:00 JST (next calendar day)
-#     The two-part day session cannot be fully modelled (one break supported).
-#     Modelled conservatively as: open=08:45, break_start=15:02,
-#                                  break_end=15:30, close=06:00+1
-#
-#   Note: The night session is cancelled when the following day is a holiday.
-#   This is not modelled here — the library does not support conditional sessions.
+# OSE's trading day starts with the night session: a night session belongs to
+# the NEXT business day. Modelled as
+#     market_open   night open on the previous business day
+#     break_start   night close
+#     break_end     day open
+#     market_close  day close
+# Days with only one session get a zero-length break at the open.
 #
 # Source: https://www.jpx.co.jp/english/derivatives/rules/trading-hours/index.html
 # ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Session:
+    """JST. night_close_next_day: the night session ends after midnight."""
+
+    day_open: time
+    day_close: time
+    night_open: Optional[time] = None
+    night_close: Optional[time] = None
+    night_close_next_day: bool = False
+
+
+def _regular_times(sessions: tuple) -> dict:
+    """An ordinary weekday (previous business day = yesterday) for each era."""
+    out = {"market_open": [], "break_start": [], "break_end": [], "market_close": []}
+    for i, (since, s) in enumerate(sessions):
+        key = None if i == 0 else since
+        if s.night_open:
+            out["market_open"].append((key, s.night_open, -1))
+            out["break_start"].append((key, s.night_close, 0 if s.night_close_next_day else -1))
+        else:
+            out["market_open"].append((key, s.day_open))
+            out["break_start"].append((key, s.day_open))
+        out["break_end"].append((key, s.day_open))
+        out["market_close"].append((key, s.day_close))
+    return {k: tuple(v) for k, v in out.items()}
+
+
+_NewYear = Holiday("New Year", month=1, day=1)
+_OVERRIDE_CACHE: dict = {}
+
+
+class OSEDerivativesCalendar(JPXExchangeCalendar):
+    # ---- rules -------------------------------------------------------------
+
+    SESSIONS: tuple = ()  # ((first trading day, Session), ...), set per product
+
+    # Night session
+    NO_NIGHT_SESSION_BEFORE = [_NewYear]  # none on the last business day of the year
+    NO_NIGHT_SESSION_ADHOC = ["2021-09-17"]  # J-GATE 3.0 migration
+
+    OVERRIDE_YEARS = (1985, 2060)
+
+    # ---- engine ------------------------------------------------------------
+
+    @property
+    def special_opens_adhoc(self):
+        return self._overrides()["market_open"]
+
+    @property
+    def special_break_start_adhoc(self):
+        return self._overrides()["break_start"]
+
+    def _session_on(self, day: pd.Timestamp) -> Session:
+        current = self.SESSIONS[0][1]
+        for since, s in self.SESSIONS:
+            if since is not None and day >= pd.Timestamp(since):
+                current = s
+        return current
+
+    def _overrides(self) -> dict:
+        # One override per date and column; pandas_market_calendars doesn't
+        # define which wins when lists overlap.
+        if type(self) in _OVERRIDE_CACHE:
+            return _OVERRIDE_CACHE[type(self)]
+
+        lo, hi = pd.Timestamp(self.OVERRIDE_YEARS[0], 1, 1), pd.Timestamp(self.OVERRIDE_YEARS[1], 12, 31)
+        biz = self.valid_days(lo, hi, tz=None)
+        new_years = AbstractHolidayCalendar(rules=self.NO_NIGHT_SESSION_BEFORE).holidays(lo, hi)
+        no_night = {biz[i - 1] for i in biz.searchsorted(new_years) if i > 0}
+        no_night |= {pd.Timestamp(d) for d in self.NO_NIGHT_SESSION_ADHOC}
+
+        out = {"market_open": {}, "break_start": {}}
+
+        def add(market_time, value, day):
+            out[market_time].setdefault(value, []).append(day)
+
+        def night(s: Session, gap: int):
+            return (s.night_open, gap), (s.night_close, gap + (1 if s.night_close_next_day else 0))
+
+        for p, d in zip(biz[:-1], biz[1:]):
+            day_rules = self._session_on(d)
+            night_rules = self._session_on(p)  # a night session follows the rules of the evening it runs
+            regular = night(day_rules, -1) if day_rules.night_open else None
+
+            if p in no_night or not night_rules.night_open:
+                if regular:
+                    add("market_open", (day_rules.day_open, 0), d)  # breaks clamp to the open
+                continue
+
+            actual = night(night_rules, (p - d).days)
+            if actual[0] != regular[0]:
+                add("market_open", actual[0], d)
+            if actual[1] != regular[1]:
+                add("break_start", actual[1], d)
+
+        result = {k: [(v, pd.DatetimeIndex(days)) for v, days in vals.items()] for k, vals in out.items()}
+        _OVERRIDE_CACHE[type(self)] = result
+        return result
+
+
+class OSEJGBFuturesCalendar(OSEDerivativesCalendar):
+    """
+    Osaka Exchange (OSE) — JGB Futures & Interest Rate Futures
+    (10-Year JGB Futures, 5-Year JGB Futures, 3-Year JGB Futures,
+     20-Year JGB Futures, Options on 10-Year JGB Futures,
+     Euroyen TIBOR Futures, TONA Futures)
+
+    Listed on TSE until 2014-03-24. Not part of OSE holiday trading.
+    The lunch break (11:00/11:02 - 12:30) is not modelled.
+    """
+
+    aliases = ["OSE_JGB", "OSE_BOND"]
+
+    SESSIONS = (
+        ("1985-10-19", Session(time(9, 0), time(15, 0))),
+        ("2000-09-18", Session(time(9, 0), time(15, 0), time(15, 30), time(18, 0))),
+        ("2011-11-21", Session(time(8, 45), time(15, 2), time(15, 30), time(23, 30))),
+        ("2014-03-24", Session(time(8, 45), time(15, 2), time(15, 30), time(3, 0), True)),
+        ("2016-07-19", Session(time(8, 45), time(15, 2), time(15, 30), time(5, 30), True)),
+        ("2021-09-21", Session(time(8, 45), time(15, 2), time(15, 30), time(6, 0), True)),
+    )
+    regular_market_times = _regular_times(SESSIONS)
+
+    @property
+    def name(self):
+        return "OSE_JGB"
+
+
+# NOTE: the two calendars below still attach the night session to the same
+# day and use today's hours for every year. See the history in the reply
+# before relying on them.
 
 
 class OSEIndexFuturesCalendar(JPXExchangeCalendar):
@@ -155,15 +278,8 @@ class OSEIndexFuturesCalendar(JPXExchangeCalendar):
      Nikkei 225 / TOPIX Dividend Index Futures,
      Nikkei 225 Options / Weekly Options)
 
-    Inherits all JPX holidays. Overrides trading hours for the futures
-    day + night session structure (no lunch break).
-
     Day session  (JST): 08:45 – 15:45
     Night session (JST): 17:00 – 06:00 next day
-    Modelled as: open=08:45, break_start=15:45, break_end=17:00, close=06:00+1.
-
-    Night session is cancelled when the following calendar day is a holiday
-    — this is not modelled (library limitation).
 
     Source: https://www.jpx.co.jp/english/derivatives/rules/trading-hours/index.html
     """
@@ -182,42 +298,6 @@ class OSEIndexFuturesCalendar(JPXExchangeCalendar):
         return "OSE"
 
 
-class OSEJGBFuturesCalendar(JPXExchangeCalendar):
-    """
-    Osaka Exchange (OSE) — JGB Futures & Interest Rate Futures
-    (10-Year JGB Futures, 5-Year JGB Futures, 3-Year JGB Futures,
-     20-Year JGB Futures, Options on 10-Year JGB Futures,
-     Euroyen TIBOR Futures, TONA Futures)
-
-    Inherits all JPX holidays. Overrides trading hours for the JGB
-    futures session structure.
-
-    Day session has a morning and afternoon component:
-        Morning  : 08:45 – 11:02 JST
-        Afternoon: 12:30 – 15:02 JST
-    Night session: 15:30 – 06:00 JST next day
-
-    Only one break is supported by the library. Modelled as:
-        open=08:45, break_start=15:02, break_end=15:30, close=06:00+1.
-    The lunch break (11:02–12:30) is not modelled.
-
-    Source: https://www.jpx.co.jp/english/derivatives/rules/trading-hours/index.html
-    """
-
-    aliases = ["OSE_JGB", "OSE_BOND"]
-
-    regular_market_times = {
-        "market_open": ((None, time(8, 45)),),
-        "market_close": ((None, time(6, 0), 1),),  # 06:00 JST next calendar day
-        "break_start": ((None, time(15, 2)),),  # end of afternoon day session
-        "break_end": ((None, time(15, 30)),),  # start of night session
-    }
-
-    @property
-    def name(self):
-        return "OSE_JGB"
-
-
 class OSEPreciousMetalsFuturesCalendar(JPXExchangeCalendar):
     """
     Osaka Exchange (OSE) — Precious Metals Futures & Options
@@ -230,12 +310,6 @@ class OSEPreciousMetalsFuturesCalendar(JPXExchangeCalendar):
 
     Day session  (JST): 08:45 – 15:45
     Night session (JST): 17:00 – 06:00 next day
-    Modelled as: open=08:45, break_start=15:45, break_end=17:00, close=06:00+1.
-
-    Night session is cancelled when the following calendar day is a holiday
-    — not modelled (library limitation).
-
-    Holidays: inherited from JPX.
 
     Source: https://www.jpx.co.jp/english/derivatives/rules/trading-hours/
     """
@@ -251,4 +325,4 @@ class OSEPreciousMetalsFuturesCalendar(JPXExchangeCalendar):
 
     @property
     def name(self):
-        return "OSE_PRECIOUS"
+        return "OSE_PRECIOUS" 

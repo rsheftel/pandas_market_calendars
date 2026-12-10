@@ -359,12 +359,116 @@ def test_ose_jgb_holiday():
     assert _is_holiday(OSEJGBFuturesCalendar(), "2026-01-01")
 
 
+# A trading day starts with the previous business day's night session:
+#   market_open = night open, break_start = night close, break_end = day open, market_close = day close.
+# JST = UTC+9. The lunch break is not modelled.
+
+
+def _jgb_row(date):
+    sched = _sched(OSEJGBFuturesCalendar(), date)
+    assert len(sched) == 1, f"{date} is not a trading day"
+    return sched.iloc[0]
+
+
+def _assert_jgb(date, market_open, break_start, break_end, market_close):
+    row = _jgb_row(date)
+    assert row["market_open"] == pd.Timestamp(market_open, tz="UTC")
+    assert row["break_start"] == pd.Timestamp(break_start, tz="UTC")
+    assert row["break_end"] == pd.Timestamp(break_end, tz="UTC")
+    assert row["market_close"] == pd.Timestamp(market_close, tz="UTC")
+
+
 def test_ose_jgb_normal_hours():
-    sched = _sched(OSEJGBFuturesCalendar(), "2026-03-10")
-    # Night session break: 15:02-15:30 JST = 06:02-06:30 UTC
-    assert sched["break_start"].iloc[0] == pd.Timestamp("2026-03-10 06:02:00+00:00")
-    assert sched["break_end"].iloc[0] == pd.Timestamp("2026-03-10 06:30:00+00:00")
-    assert _close(OSEJGBFuturesCalendar(), "2026-03-10") == pd.Timestamp("2026-03-10 21:00:00+00:00")
+    # Tue 10 Mar 2026: Monday's night session 15:30 - 06:00, then 08:45 - 15:02
+    _assert_jgb(
+        "2026-03-10",
+        market_open="2026-03-09 06:30",  # Mon 15:30 JST
+        break_start="2026-03-09 21:00",  # Tue 06:00 JST
+        break_end="2026-03-09 23:45",  # Tue 08:45 JST
+        market_close="2026-03-10 06:02",  # Tue 15:02 JST
+    )
+
+
+def test_ose_jgb_friday_night_belongs_to_monday():
+    _assert_jgb(
+        "2026-03-09",
+        market_open="2026-03-06 06:30",  # Fri 15:30 JST
+        break_start="2026-03-06 21:00",  # Sat 06:00 JST
+        break_end="2026-03-08 23:45",  # Mon 08:45 JST
+        market_close="2026-03-09 06:02",  # Mon 15:02 JST
+    )
+
+
+def test_ose_jgb_night_session_before_holidays():
+    # Golden Week: Friday 1 May's night session belongs to Thursday 7 May.
+    _assert_jgb(
+        "2026-05-07",
+        market_open="2026-05-01 06:30",  # Fri 15:30 JST
+        break_start="2026-05-01 21:00",  # Sat 06:00 JST
+        break_end="2026-05-06 23:45",  # Thu 08:45 JST
+        market_close="2026-05-07 06:02",  # Thu 15:02 JST
+    )
+
+
+def test_ose_jgb_no_night_session_after_year_end():
+    # No night session after the last business day of the year: Mon 4 Jan 2027 opens at 08:45.
+    _assert_jgb(
+        "2027-01-04",
+        market_open="2027-01-03 23:45",
+        break_start="2027-01-03 23:45",
+        break_end="2027-01-03 23:45",
+        market_close="2027-01-04 06:02",
+    )
+
+
+def test_ose_jgb_no_night_session_j_gate_3_migration():
+    # Night session of Fri 17 Sep 2021 not held; Tue 21 Sep opens at 08:45.
+    assert _open(OSEJGBFuturesCalendar(), "2021-09-21") == pd.Timestamp("2021-09-20 23:45", tz="UTC")
+
+
+def test_ose_jgb_before_evening_session():
+    # Until 18 Sep 2000: day session only, 09:00 - 15:00 (lunch break not modelled).
+    _assert_jgb(
+        "1999-06-15",
+        market_open="1999-06-15 00:00",
+        break_start="1999-06-15 00:00",
+        break_end="1999-06-15 00:00",
+        market_close="1999-06-15 06:00",
+    )
+
+
+def test_ose_jgb_evening_session_to_1800():
+    _assert_jgb(
+        "2005-06-15",
+        market_open="2005-06-14 06:30",  # Tue 15:30 JST
+        break_start="2005-06-14 09:00",  # Tue 18:00 JST
+        break_end="2005-06-15 00:00",  # Wed 09:00 JST
+        market_close="2005-06-15 06:00",  # Wed 15:00 JST
+    )
+
+
+def test_ose_jgb_evening_session_to_2330():
+    # From 21 Nov 2011: day 08:45 - 15:02, evening to 23:30.
+    _assert_jgb(
+        "2012-06-13",
+        market_open="2012-06-12 06:30",  # Tue 15:30 JST
+        break_start="2012-06-12 14:30",  # Tue 23:30 JST
+        break_end="2012-06-12 23:45",  # Wed 08:45 JST
+        market_close="2012-06-13 06:02",  # Wed 15:02 JST
+    )
+
+
+def test_ose_jgb_night_session_close_history():
+    assert _jgb_row("2015-06-17")["break_start"] == pd.Timestamp("2015-06-16 18:00", tz="UTC")  # 03:00 JST
+    assert _jgb_row("2018-06-13")["break_start"] == pd.Timestamp("2018-06-12 20:30", tz="UTC")  # 05:30 JST
+    assert _jgb_row("2022-06-15")["break_start"] == pd.Timestamp("2022-06-14 21:00", tz="UTC")  # 06:00 JST
+
+
+def test_ose_jgb_new_hours_start_with_that_evenings_session():
+    # Night session extended to 05:30 from 19 Jul 2016. Friday 15 Jul's session still
+    # ran to 03:00 and belongs to Tue 19 Jul; Tue 19 Jul's own session runs to 05:30.
+    assert _jgb_row("2016-07-19")["break_start"] == pd.Timestamp("2016-07-15 18:00", tz="UTC")  # Sat 03:00 JST
+    assert _jgb_row("2016-07-20")["break_start"] == pd.Timestamp("2016-07-19 20:30", tz="UTC")  # Wed 05:30 JST
 
 
 def test_ose_precious_instantiates():
@@ -378,4 +482,4 @@ def test_ose_precious_showa_day_closed():
 def test_ose_precious_normal_hours():
     sched = OSEPreciousMetalsFuturesCalendar().schedule("2026-03-10", "2026-03-10")
     assert sched["market_open"].iloc[0] == pd.Timestamp("2026-03-09 23:45:00+00:00")
-    assert sched["market_close"].iloc[0] == pd.Timestamp("2026-03-10 21:00:00+00:00")
+    assert sched["market_close"].iloc[0] == pd.Timestamp("2026-03-10 21:00:00+00:00") 
