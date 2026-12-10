@@ -7,6 +7,7 @@ Change Log
 - Fixed date_range and date_range_htf not ignoring periods=0 when start and end are both given (PR #554)
 - Fixed the mirrored XSGO calendar having no market close by reading exchange_calendars close times defined as a property (17:00, 16:00 from March, 12:30 on December 24) (PR #555)
 - Used the pre-2012 HKEX trading hours: 10:00 open with a 12:30-14:30 break until 2011-03-04, a 12:00-13:30 break from 2011-03-07, and the current 12:00-13:00 break from 2012-03-05 (PR #556)
+- Fixed weekly date_range_htf with periods and the default closed="right" returning a week before start or an anchor day after end (PR #557)
 
 5.7.1 (11/26/2026)
 ~~~~~~~~~~~~~~~~~~
