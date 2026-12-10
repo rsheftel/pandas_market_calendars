@@ -1176,9 +1176,12 @@ def _cal_WMQY_range(
 
     else:
         roll_func = cb_day.rollback
+        # A weekly anchor (e.g. Sunday for W-SUN) is the day after its grouping period ends (e.g. Saturday for W-SAT)
+        # and may be an open day, so the period count checks compare against the anchor day, not the period end.
+        anchor_shift = pd.Timedelta("1D") if "W-" in freq else pd.Timedelta(0)
         if start is not None:
             if periods is not None:
-                normalized_start = start.to_period(grouping_period).end_time.normalize()
+                normalized_start = start.to_period(grouping_period).end_time.normalize() + anchor_shift
                 _dr_start = (
                     normalized_start + pd.Timedelta("1D")  # Shift into trailing group
                     if start > roll_func(normalized_start)
@@ -1195,7 +1198,7 @@ def _cal_WMQY_range(
                 # its period, use the previous period's end to get correct period count.
                 _dr_end = (
                     (end.to_period(grouping_period) - 1).end_time.normalize()
-                    if end < roll_func(normalized_end)
+                    if end < roll_func(normalized_end + anchor_shift)
                     else normalized_end
                 )
                 # For weekly frequency, the grouping_period boundary (e.g., Saturday for W-SAT)
