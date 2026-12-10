@@ -1984,3 +1984,23 @@ def test_date_range_htf_weekly_right_includes_final_week():
     # an anchor day that is open (WED) is returned when end falls on it
     actual = date_range_htf(calendar, "1W", "2026-11-02", "2026-11-11", day_anchor="WED")
     pd.testing.assert_index_equal(actual, pd.DatetimeIndex(["2026-11-04", "2026-11-11"]).as_unit("ns"))
+
+
+def test_date_range_htf_weekly_right_periods_stay_in_bounds():
+    calendar = pd.offsets.CustomBusinessDay()
+
+    # start on Saturday 2026-11-07: the week that ended on Friday 11-06 is before start and is not returned
+    actual = date_range_htf(calendar, "1W", "2026-11-07", None, 2)
+    pd.testing.assert_index_equal(actual, pd.DatetimeIndex(["2026-11-13", "2026-11-20"]).as_unit("ns"))
+
+    # start on the week's last business day: that week is returned
+    actual = date_range_htf(calendar, "1W", "2026-11-06", None, 2)
+    pd.testing.assert_index_equal(actual, pd.DatetimeIndex(["2026-11-06", "2026-11-13"]).as_unit("ns"))
+
+    # end on Tuesday 2026-11-10 with an open anchor day (WED): Wednesday 11-11 is after end and is not returned
+    actual = date_range_htf(calendar, "1W", None, "2026-11-10", 2, day_anchor="WED")
+    pd.testing.assert_index_equal(actual, pd.DatetimeIndex(["2026-10-28", "2026-11-04"]).as_unit("ns"))
+
+    # end on the open anchor day itself: that day is returned
+    actual = date_range_htf(calendar, "1W", None, "2026-11-11", 2, day_anchor="WED")
+    pd.testing.assert_index_equal(actual, pd.DatetimeIndex(["2026-11-04", "2026-11-11"]).as_unit("ns"))
