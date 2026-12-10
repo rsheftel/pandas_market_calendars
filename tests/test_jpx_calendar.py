@@ -410,14 +410,22 @@ def test_ose_jgb_night_session_before_holidays():
     )
 
 
-def test_ose_jgb_no_night_session_after_year_end():
-    # No night session after the last business day of the year: Mon 4 Jan 2027 opens at 08:45.
+def test_ose_jgb_year_end_night_session_belongs_to_new_year():
+    # The last business day's night session runs as normal and starts the first trading day of the year.
     _assert_jgb(
         "2027-01-04",
-        market_open="2027-01-03 23:45",
-        break_start="2027-01-03 23:45",
-        break_end="2027-01-03 23:45",
-        market_close="2027-01-04 06:02",
+        market_open="2026-12-30 06:30",  # Wed 30 Dec 15:30 JST
+        break_start="2026-12-30 21:00",  # Thu 31 Dec 06:00 JST
+        break_end="2027-01-03 23:45",  # Mon 4 Jan 08:45 JST
+        market_close="2027-01-04 06:02",  # Mon 4 Jan 15:02 JST
+    )
+    # 2012 (TSE): last trading day Fri 28 Dec, evening session 15:30 - 23:30.
+    _assert_jgb(
+        "2013-01-04",
+        market_open="2012-12-28 06:30",  # Fri 28 Dec 15:30 JST
+        break_start="2012-12-28 14:30",  # Fri 28 Dec 23:30 JST
+        break_end="2013-01-03 23:45",  # Fri 4 Jan 08:45 JST
+        market_close="2013-01-04 06:02",  # Fri 4 Jan 15:02 JST
     )
 
 

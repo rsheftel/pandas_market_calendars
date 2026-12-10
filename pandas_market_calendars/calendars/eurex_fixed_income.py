@@ -109,7 +109,7 @@ class EUREXFixedIncomeCalendar(MarketCalendar):
 
     @property
     def name(self) -> str:
-        return "EUREX_Bond"
+        return self.aliases[0]
 
     @property
     def tz(self) -> Any:
@@ -126,6 +126,8 @@ class EUREXFixedIncomeCalendar(MarketCalendar):
     def _overrides(self) -> dict:
         if type(self) in _OVERRIDE_CACHE:
             return _OVERRIDE_CACHE[type(self)]
+        if self.ASIAN_OPEN_SINCE is None:  # no Asian hours
+            return _OVERRIDE_CACHE.setdefault(type(self), {"market_open": []})
 
         days = pd.date_range(self.ASIAN_OPEN_SINCE, pd.Timestamp(self.OVERRIDE_YEARS[1], 12, 31), freq="B")
         offset = pd.Timedelta(hours=self.ASIAN_OPEN.hour, minutes=self.ASIAN_OPEN.minute)
@@ -138,4 +140,32 @@ class EUREXFixedIncomeCalendar(MarketCalendar):
             "market_open": [(t, pd.DatetimeIndex(grp.index)) for t, grp in opens.groupby(opens)],
         }
         _OVERRIDE_CACHE[type(self)] = result
-        return result 
+        return result
+
+
+class EUREXFixedIncomeOATCalendar(EUREXFixedIncomeCalendar):
+    """
+    Euro-OAT futures (FOAT), listed 2012-04-16.
+
+    Circular 084/20: from 2020-12-07 Asian hours (08:10 Singapore time) and close 19:00 -> 22:00.
+    """
+
+    aliases = ["EUREX_OAT"]
+
+    regular_market_times = {
+        "market_open": ((None, time(8, 0)), ("2020-12-07", time(1, 10))),
+        "market_close": ((None, time(19, 0)), ("2020-12-07", time(22, 0))),
+    }
+    ASIAN_OPEN_SINCE = pd.Timestamp("2020-12-07")
+
+
+class EUREXFixedIncomeBTPCalendar(EUREXFixedIncomeCalendar):
+    """Short-, Mid- and Long-Term Euro-BTP futures (FBTS, FBTM, FBTP): 08:00 - 19:00 since listing (2009)."""
+
+    aliases = ["EUREX_BTP"]
+
+    regular_market_times = {
+        "market_open": ((None, time(8, 0)),),
+        "market_close": ((None, time(19, 0)),),
+    }
+    ASIAN_OPEN_SINCE = None 

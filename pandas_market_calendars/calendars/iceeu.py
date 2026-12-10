@@ -375,7 +375,7 @@ class IFEUSoftCommoditiesExchangeCalendar(_IFEUBase):
 #    (Gilts, GBP SONIA Swapnote, 3M/1M SONIA, MPC Dated SONIA)
 #
 #    Regular hours: 08:00–18:00 London
-#    Full closes:   All UK bank holidays + 1 May Labour Day
+#    Full closes:   All UK bank holidays (open on 1 May, unlike EUR rates)
 #    Early closes:
 #      - Christmas Eve: 12:15 UK (Gilts/SONIA close 12:15 per schedule)
 #      - New Year's Eve: 12:15 UK (same pattern as Christmas Eve)
@@ -389,7 +389,7 @@ class IFEUUKFixedIncomeExchangeCalendar(_IFEUBase):
     GBP SONIA Swapnote, 1M/3M SONIA Futures & Options, MPC Dated SONIA)
 
     Regular session: 08:00–18:00 Europe/London
-    Full closures:   All UK bank holidays + Labour Day (1 May)
+    Full closures:   All UK bank holidays (gilts trade on 1 May)
     Early closes:
         12:15  Christmas Eve (24 Dec)
         12:15  New Year's Eve (31 Dec)
@@ -413,8 +413,7 @@ class IFEUUKFixedIncomeExchangeCalendar(_IFEUBase):
                 _NewYearsDay,
                 GoodFriday,
                 EasterMonday,
-                _LabourDay1May,
-                MayBank_pre_1995,
+                MayBank_pre_1995, 
                 MayBank_post_1995_pre_2020,
                 MayBank_post_2020,
                 SpringBank_pre_2002,
@@ -770,4 +769,4 @@ class ICEEndexEmissionsExchangeCalendar(MarketCalendar):
 
     @property
     def special_closes_adhoc(self):
-        return []
+        return [] 

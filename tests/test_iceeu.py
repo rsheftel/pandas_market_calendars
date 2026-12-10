@@ -280,12 +280,7 @@ def test_ifeu_gilts_good_friday(ifeu_gilts):
 
 def test_ifeu_gilts_easter_monday(ifeu_gilts):
     assert_is_holiday(ifeu_gilts, "2026-04-06")
-
-
-def test_ifeu_gilts_labour_day_1_may(ifeu_gilts):
-    # Gilts close on 1 May (continental Labour Day) as well as UK May Day BH
-    assert_is_holiday(ifeu_gilts, "2026-05-01")
-
+ 
 
 def test_ifeu_gilts_may_day_bh(ifeu_gilts):
     assert_is_holiday(ifeu_gilts, "2026-05-04")
