@@ -53,11 +53,11 @@ from pandas_market_calendars.holidays.ca import (
 
 from .tsx import ChristmasEveEarlyClose2010Onwards
 
- 
+
 # Montréal Exchange hours history (Eastern time)
 #   2009-09-18  index futures get a 06:00 early session (previously 09:30 open only)
 #   2014-09-12  rates: 06:00 - 16:00
-#   ????-??-??  rates close 16:00 -> 16:30 (between 2014-09-12 and 2018; date unverified)
+#   2016-12-19  rates close 16:00 -> 16:30 (from trade data; no MX circular found)
 #   2018-09-24  index futures close 16:15 -> 16:30 (circular 124-18)
 #   2018-10-09  rates open 06:00 -> 02:00
 #   2019-02-25  index futures early session 06:00 -> 02:00
@@ -65,7 +65,7 @@ from .tsx import ChristmasEveEarlyClose2010Onwards
 #   2022-10-03  BAX / CRA back to a 02:00 open (advisory A22-009)
 # https://www.m-x.ca/en/trading/data/trading-hours-and-holidays
 
-RATES_CLOSE_1630_FROM = "2016-01-01"  # UNVERIFIED placeholder, see above
+RATES_CLOSE_1630_FROM = "2016-12-19"  # first trading day after the 17-18 Dec 2016 weekend
 
 
 class MonExBaseExchangeCalendar(MarketCalendar):
@@ -238,4 +238,4 @@ class MonExIndexExchangeCalendar(MonExBaseExchangeCalendar):
 
     @property
     def full_name(self):
-        return "Montreal Exchange Index futures"
+        return "Montreal Exchange Index futures" 
