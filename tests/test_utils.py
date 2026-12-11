@@ -314,3 +314,21 @@ def test_mark_session_after_daylight_saving_fall_back() -> None:
 
     assert_series_equal(right, pd.Series(["rth", "rth", "rth"], index=timestamps, dtype="string"))
     assert_series_equal(left, pd.Series(["rth", "rth", "closed"], index=timestamps, dtype="string"))
+
+
+def test_mark_session_open_at_midnight() -> None:
+    # A first open exactly at midnight of the schedule's timezone must still leave a leading 'closed' bin
+    schedule = pd.DataFrame(
+        {
+            "market_open": pd.DatetimeIndex(["2024-12-27 00:00", "2024-12-30 00:00"], tz="UTC"),
+            "market_close": pd.DatetimeIndex(["2024-12-27 06:30", "2024-12-30 06:30"], tz="UTC"),
+        },
+        index=pd.DatetimeIndex(["2024-12-27", "2024-12-30"]),
+    )
+    timestamps = pd.DatetimeIndex(["2024-12-27 00:00", "2024-12-27 03:00", "2024-12-27 06:30"], tz="UTC")
+
+    right = mcal.mark_session(schedule, timestamps, closed="right").astype("string")
+    left = mcal.mark_session(schedule, timestamps, closed="left").astype("string")
+
+    assert_series_equal(right, pd.Series(["closed", "rth", "rth"], index=timestamps, dtype="string"))
+    assert_series_equal(left, pd.Series(["rth", "rth", "closed"], index=timestamps, dtype="string"))

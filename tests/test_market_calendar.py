@@ -1652,6 +1652,26 @@ def test_adhoc_sessions():
     assert sched.loc["2023-11-13", "market_open"] == pd.Timestamp("2023-11-13 09:15", tz="Asia/Calcutta")
 
 
+def test_ec_schedule_property_close_times():
+    # exchange_calendars defines the XSGO close_times as a property, not a class attribute
+    mcal_xsgo = get_calendar("XSGO")
+    ecal_xsgo = ecal.get_calendar("XSGO", start="2024-01-01", end="2025-12-31")
+
+    ours = mcal_xsgo.schedule("2024-01-01", "2025-12-31")
+
+    theirs = ecal_xsgo.schedule[["open", "close"]]
+    theirs.index.freq = None
+    theirs = theirs.rename(columns={"open": "market_open", "close": "market_close"})
+    assert_frame_equal(ours, theirs)
+
+    # close moves to 16:00 in March and back to 17:00 in November, with a 12:30 early close on Christmas Eve
+    local_close = ours["market_close"].dt.tz_convert(mcal_xsgo.tz).dt.strftime("%H:%M")
+    assert local_close["2025-02-28"] == "17:00"
+    assert local_close["2025-03-03"] == "16:00"
+    assert local_close["2025-11-03"] == "17:00"
+    assert local_close["2025-12-24"] == "12:30"
+
+
 if __name__ == "__main__":
     test_open_at_time()
     # test_ec_property()
