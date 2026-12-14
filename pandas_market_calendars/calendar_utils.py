@@ -1038,24 +1038,6 @@ def _standardize_htf_freq(frequency: str | pd.Timedelta | int | float) -> tuple[
     return frequency.days, "D"
 
 
-def _days_per_week(weekmask: Iterable | str) -> int:
-    "Used to get a more accurate estimate of the number of days per week"
-    # Return any 'Array Like' Representation
-    if not isinstance(weekmask, str):
-        return len([day for day in weekmask if bool(day)])
-
-    if len(weekmask) == 0:
-        raise ValueError("Weekmask cannot be blank")
-
-    weekmask = weekmask.upper()
-    day_abbrs = {day for day in weekly_roll_map.values() if day in weekmask}
-    if len(day_abbrs) != 0:
-        return len(day_abbrs)
-
-    # Weekmask Something like '0111110'
-    return weekmask.count("1")
-
-
 def _cal_day_range(cb_day: "CustomBusinessDay", start: Any, end: Any, periods: Any, mult: Any) -> pd.DatetimeIndex:
     """
     Returns a Normalized DateTimeIndex of Open Business Days.
