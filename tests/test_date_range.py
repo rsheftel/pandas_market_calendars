@@ -1497,7 +1497,7 @@ def test_date_range_htf_days():
     assert_index_equal(reference[-20:], date_range_htf(cal, "1D", None, "2021-01-01", 20))
     assert_index_equal(pd.DatetimeIndex([]), date_range_htf(cal, "D", "2020-01-01", "2020-01-01"))
 
-    # Following should test that _days_per_week doesn't underestimate? i think?
+    # Short ranges of a few days return every session up to end, with and without a stride (no undercount)
     assert_index_equal(reference[0:1], date_range_htf(cal, "D", "2020-01-01", "2020-01-02"))
     assert_index_equal(reference[0:5], date_range_htf(cal, "D", "2020-01-01", "2020-01-08"))
     assert_index_equal(reference[0:5:2], date_range_htf(cal, "2D", "2020-01-01", "2020-01-08"))
