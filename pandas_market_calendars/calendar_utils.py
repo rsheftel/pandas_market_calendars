@@ -646,7 +646,8 @@ def _reconfigure_schedule(schedule: pd.DataFrame, session_list: list[SessionPair
 
         # Shift(-1) leaves last index of 'end' as 'NaT'
         # Set the [-1, 'end' ('end' === 1)] cell to Midnight of the 'start' time of that row.
-        tmp.iloc[-1, 1] = tmp.iloc[-1, 0].normalize() + pd.Timedelta("1D")
+        # A calendar day, not 24 hours, so the 23 and 25 hour days of a DST change still end at midnight.
+        tmp.iloc[-1, 1] = tmp.iloc[-1, 0].normalize() + pd.DateOffset(days=1)
 
         if mask_close:
             # Do some additional work to split 'closed' sessions that span weekends/holidays
@@ -659,7 +660,7 @@ def _reconfigure_schedule(schedule: pd.DataFrame, session_list: list[SessionPair
                 pd.DataFrame(  # From start of the long close to Midnight
                     {
                         "start": split_strt,
-                        "end": split_strt.dt.normalize() + pd.Timedelta("1D"),
+                        "end": split_strt.dt.normalize() + pd.DateOffset(days=1),
                     }
                 ).set_index("start", drop=False)
             )
