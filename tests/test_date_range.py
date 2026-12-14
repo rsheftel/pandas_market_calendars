@@ -1438,6 +1438,7 @@ def test_date_range_closed():
 
 # endregion
 
+
 def test_date_range_ignores_zero_periods_when_start_and_end_given():
     schedule = mcal.get_calendar("NYSE").schedule("2024-01-02", "2024-01-10")
     kwargs = {"start": "2024-01-03", "end": "2024-01-05"}
