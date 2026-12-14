@@ -17,6 +17,7 @@ from pandas_market_calendars.calendars.china_futures import (
     SHFEIndustrialsCalendar,
     SHFEPreciousMetalsCalendar,
 )
+from pandas_market_calendars.calendars.sse import SSEExchangeCalendar
 from pandas_market_calendars.holidays.cn import all_holidays
 
 
@@ -70,6 +71,15 @@ def test_closures_follow_sse():
         "2026-10-12",
         "2026-10-13",
     ]
+
+
+@pytest.mark.parametrize("calendar_name", ["SHFE", "INE", "DCE", "CZCE", "GFEX", "CFFEX"])
+def test_2027_closures_follow_sse(calendar_name: str) -> None:
+    expected = SSEExchangeCalendar().valid_days("2027-01-01", "2027-12-31")
+
+    trading_days = mcal.get_calendar(calendar_name).valid_days("2027-01-01", "2027-12-31")
+
+    pd.testing.assert_index_equal(trading_days, expected)
 
 
 def test_day_session():
@@ -168,6 +178,32 @@ def test_no_night_session_after_holiday(first_day_after_closure):
     opens = times(sched, ["market_open", "night_close", "day_open"])
     assert opens[0] == opens[1] == opens[2]
     assert opens[0].endswith(f"{first_day_after_closure[5:]} 09:00")
+
+
+@pytest.mark.parametrize(
+    "first_day_after_closure",
+    [
+        "2027-01-04",  # New Year
+        "2027-02-15",  # Spring Festival
+        "2027-04-06",  # Tomb-sweeping Day
+        "2027-05-06",  # Labor Day
+        "2027-06-10",  # Dragon Boat Festival
+        "2027-09-16",  # Mid-autumn Festival
+        "2027-10-08",  # National Day
+    ],
+)
+def test_2027_night_session_resumes_after_holiday(first_day_after_closure: str) -> None:
+    cal = SHFEBaseMetalsCalendar()
+    first_day = pd.Timestamp(first_day_after_closure)
+    next_day = first_day + pd.offsets.BDay(1)
+
+    schedule = cal.schedule(first_day, next_day, tz=SH)
+
+    # The first trading day has only a day session; night trading resumes that evening.
+    first_open = pd.Timestamp(first_day_after_closure, tz=SH) + pd.Timedelta(hours=9)
+    for column in ["market_open", "night_close", "day_open"]:
+        assert schedule.loc[first_day, column] == first_open
+    assert schedule.loc[next_day, "market_open"] == first_open + pd.Timedelta(hours=12)
 
 
 def test_open_at_time_across_night_and_holiday():

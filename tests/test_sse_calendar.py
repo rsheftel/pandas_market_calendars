@@ -31,6 +31,46 @@ def test_all_holidays():
         assert pd.Timestamp(date, tz="UTC") not in trading_days
 
 
+def test_2027_trading_days() -> None:
+    # State Council notice: weekday closures only; weekend make-up workdays stay closed.
+    holidays = pd.DatetimeIndex(
+        [
+            "2027-01-01",  # New Year
+            "2027-02-05",  # Spring Festival
+            "2027-02-08",
+            "2027-02-09",
+            "2027-02-10",
+            "2027-02-11",
+            "2027-02-12",
+            "2027-04-05",  # Tomb-sweeping Day
+            "2027-05-03",  # Labor Day
+            "2027-05-04",
+            "2027-05-05",
+            "2027-06-09",  # Dragon Boat Festival
+            "2027-09-15",  # Mid-autumn Festival
+            "2027-10-01",  # National Day
+            "2027-10-04",
+            "2027-10-05",
+            "2027-10-06",
+            "2027-10-07",
+        ],
+        tz="UTC",
+    )
+    expected = pd.bdate_range("2027-01-01", "2027-12-31", tz="UTC").difference(holidays)
+
+    trading_days = SSEExchangeCalendar().valid_days("2027-01-01", "2027-12-31")
+
+    pd.testing.assert_index_equal(trading_days, expected)
+
+
+def test_2028_uses_fallback_holidays() -> None:
+    trading_days = SSEExchangeCalendar().valid_days("2028-01-24", "2028-02-03")
+
+    assert pd.Timestamp("2028-01-24", tz="UTC") in trading_days
+    assert pd.Timestamp("2028-01-26", tz="UTC") not in trading_days
+    assert pd.Timestamp("2028-02-03", tz="UTC") in trading_days
+
+
 def test_sse_closes_at_lunch():
     sse_calendar = SSEExchangeCalendar()
     sse_schedule = sse_calendar.schedule(

@@ -169,7 +169,11 @@ for exchange in calendars:
     regular_market_times = {}
     for prop, new in time_props.items():
         times = getattr(cal, prop)
-        if times is None or isinstance(times, property):
+        if isinstance(times, property):
+            # Some calendars compute their times in a property (e.g. XSGO close_times), which only needs the
+            # class, so read it from an uninitialized instance. Unset break times return None.
+            times = times.fget(object.__new__(cal))
+        if times is None:
             continue
         regular_market_times[new] = times
 

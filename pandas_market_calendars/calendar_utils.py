@@ -131,7 +131,8 @@ def mark_session(
 
     # Append on additional Edge-Case Bins so result doesn't include NaNs
     bins = schedule.to_numpy().flatten()
-    bins = np.insert(bins, 0, bins[0].normalize())
+    # Pad before midnight of the first day so a market open exactly at midnight keeps its leading 'closed' bin.
+    bins = np.insert(bins, 0, bins[0].normalize() - pd.Timedelta("1D"))
     # Start from the last boundary so the padding stays after it on a 25-hour day.
     bins = np.append(bins, bins[-1] + pd.Timedelta("1D"))
 
@@ -583,7 +584,7 @@ def _standardize_times(
         timestamp = pd.Timestamp(bound)
         return timestamp.tz_localize(tz) if timestamp.tz is None else timestamp
 
-    if all((start, end, periods)):
+    if start is not None and end is not None and periods is not None:
         periods = None  # Ignore Periods if all 3 params are given.
 
     if start is not None:
@@ -645,7 +646,8 @@ def _reconfigure_schedule(schedule: pd.DataFrame, session_list: list[SessionPair
 
         # Shift(-1) leaves last index of 'end' as 'NaT'
         # Set the [-1, 'end' ('end' === 1)] cell to Midnight of the 'start' time of that row.
-        tmp.iloc[-1, 1] = tmp.iloc[-1, 0].normalize() + pd.Timedelta("1D")
+        # A calendar day, not 24 hours, so the 23 and 25 hour days of a DST change still end at midnight.
+        tmp.iloc[-1, 1] = tmp.iloc[-1, 0].normalize() + pd.DateOffset(days=1)
 
         if mask_close:
             # Do some additional work to split 'closed' sessions that span weekends/holidays
@@ -658,7 +660,7 @@ def _reconfigure_schedule(schedule: pd.DataFrame, session_list: list[SessionPair
                 pd.DataFrame(  # From start of the long close to Midnight
                     {
                         "start": split_strt,
-                        "end": split_strt.dt.normalize() + pd.Timedelta("1D"),
+                        "end": split_strt.dt.normalize() + pd.DateOffset(days=1),
                     }
                 ).set_index("start", drop=False)
             )
@@ -996,7 +998,7 @@ def _error_check_htf_range(
     if end is not None:
         end = pd.Timestamp(end).normalize().tz_localize(None)
 
-    if all((start, end, periods)):
+    if start is not None and end is not None and periods is not None:
         periods = None  # Ignore Periods if passed too many params
     if len([param for param in (start, end, periods) if param is not None]) < 2:
         raise ValueError("Date_Range_HTF must be given two of the three following params: (start, end, periods)")
@@ -1037,24 +1039,6 @@ def _standardize_htf_freq(frequency: str | pd.Timedelta | int | float) -> tuple[
     return frequency.days, "D"
 
 
-def _days_per_week(weekmask: Iterable | str) -> int:
-    "Used to get a more accurate estimate of the number of days per week"
-    # Return any 'Array Like' Representation
-    if not isinstance(weekmask, str):
-        return len([day for day in weekmask if bool(day)])
-
-    if len(weekmask) == 0:
-        raise ValueError("Weekmask cannot be blank")
-
-    weekmask = weekmask.upper()
-    day_abbrs = {day for day in weekly_roll_map.values() if day in weekmask}
-    if len(day_abbrs) != 0:
-        return len(day_abbrs)
-
-    # Weekmask Something like '0111110'
-    return weekmask.count("1")
-
-
 def _cal_day_range(cb_day: "CustomBusinessDay", start: Any, end: Any, periods: Any, mult: Any) -> pd.DatetimeIndex:
     """
     Returns a Normalized DateTimeIndex of Open Business Days.
@@ -1079,17 +1063,11 @@ def _cal_day_range(cb_day: "CustomBusinessDay", start: Any, end: Any, periods: A
 
     # ---- Start-Date to End-Date ----
     if isinstance(start, pd.Timestamp) and isinstance(end, pd.Timestamp):
-        num_days = (end - start) / mult
-        # Get a better estimate of the number of open days since date_range calc is slow
-        est_open_days = ((num_days // 7) * _days_per_week(cb_day.weekmask)) + num_days % pd.Timedelta("1W")
-
-        # Should always produce a small overestimate since Holidays aren't accounted for.
-        # Include the initial session: start and end are both inclusive.
-        est_open_days = ceil(est_open_days / pd.Timedelta("1D")) + 1
-        _range = pd.RangeIndex(0, est_open_days * mult, mult)
-
-        dt_index = pd.DatetimeIndex(start + _range * cb_day, dtype="datetime64[ns]")
-        return dt_index[dt_index <= end]
+        # Both bounds are rolled to sessions. Count offsets through the end
+        # before constructing timestamps so an extra step cannot overflow.
+        distance = np.busday_count(start.date(), end.date(), busdaycal=cb_day.calendar)
+        offsets = pd.RangeIndex(0, distance + 1, mult * cb_day.n)
+        return pd.DatetimeIndex(start + offsets * cb_day.base, dtype="datetime64[ns]")
 
     # ---- Periods from Start-Date ----
     elif isinstance(start, pd.Timestamp):
@@ -1176,9 +1154,12 @@ def _cal_WMQY_range(
 
     else:
         roll_func = cb_day.rollback
+        # A weekly anchor (e.g. Sunday for W-SUN) is the day after its grouping period ends (e.g. Saturday for W-SAT)
+        # and may be an open day, so the period count checks compare against the anchor day, not the period end.
+        anchor_shift = pd.Timedelta("1D") if "W-" in freq else pd.Timedelta(0)
         if start is not None:
             if periods is not None:
-                normalized_start = start.to_period(grouping_period).end_time.normalize()
+                normalized_start = start.to_period(grouping_period).end_time.normalize() + anchor_shift
                 _dr_start = (
                     normalized_start + pd.Timedelta("1D")  # Shift into trailing group
                     if start > roll_func(normalized_start)
@@ -1195,7 +1176,7 @@ def _cal_WMQY_range(
                 # its period, use the previous period's end to get correct period count.
                 _dr_end = (
                     (end.to_period(grouping_period) - 1).end_time.normalize()
-                    if end < roll_func(normalized_end)
+                    if end < roll_func(normalized_end + anchor_shift)
                     else normalized_end
                 )
                 # For weekly frequency, the grouping_period boundary (e.g., Saturday for W-SAT)

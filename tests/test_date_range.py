@@ -1040,6 +1040,39 @@ def test_date_range_end_aligns_to_last_session():
     assert_index_equal(mcal.date_range(schedule, "2h", end="2020-03-09 17:00", periods=2), expected[-2:])
 
 
+@pytest.mark.parametrize("day,last_label", [("2026-11-01", "2026-11-02 00:00"), ("2026-03-08", "2026-03-09 00:00")])
+@pytest.mark.parametrize("session", ["closed", "closed_masked"])
+def test_date_range_closed_ends_at_midnight_on_dst_change_day(day, last_label, session):
+    # The 'closed' session wraps to midnight of the next calendar day. On the 25 and 23 hour days of a
+    # DST change that is not 24 hours after the previous midnight.
+    tz = "America/New_York"
+    schedule = pd.DataFrame(
+        {"market_open": [pd.Timestamp(f"{day} 09:30", tz=tz)], "market_close": [pd.Timestamp(f"{day} 16:00", tz=tz)]},
+        index=pd.DatetimeIndex([day]),
+    )
+
+    result = mcal.date_range(schedule, "1h", closed="both", session=session)
+
+    assert result[0] == pd.Timestamp(f"{day} 16:00", tz=tz)
+    assert result[-1] == pd.Timestamp(last_label, tz=tz)
+
+
+def test_date_range_closed_masked_split_ends_at_midnight_on_dst_change_day():
+    # The long close between the sessions is split at midnight, which is the next calendar day on a 25 hour day.
+    tz = "America/New_York"
+    schedule = pd.DataFrame(
+        {
+            "market_open": [pd.Timestamp("2026-11-01 09:30", tz=tz), pd.Timestamp("2026-11-04 09:30", tz=tz)],
+            "market_close": [pd.Timestamp("2026-11-01 16:00", tz=tz), pd.Timestamp("2026-11-04 16:00", tz=tz)],
+        },
+        index=pd.DatetimeIndex(["2026-11-01", "2026-11-04"]),
+    )
+
+    result = mcal.date_range(schedule, "6h", closed="both", session="closed_masked")
+
+    assert pd.Timestamp("2026-11-02 00:00", tz=tz) in result
+
+
 @pytest.mark.parametrize("tz", ["America/New_York", "Asia/Ulaanbaatar", "UTC"])
 def test_date_range_catch_periods_err(tz):
     cal = FakeETHCalendar()
@@ -1438,7 +1471,23 @@ def test_date_range_closed():
 
 # endregion
 
+
+def test_date_range_ignores_zero_periods_when_start_and_end_given():
+    schedule = mcal.get_calendar("NYSE").schedule("2024-01-02", "2024-01-10")
+    kwargs = {"start": "2024-01-03", "end": "2024-01-05"}
+    assert_index_equal(
+        mcal.date_range(schedule, "1h", periods=0, **kwargs),
+        mcal.date_range(schedule, "1h", periods=3, **kwargs),
+    )
+
+
 # region ---- ---- ---- Date Range HTF ---- ---- ----
+
+
+def test_date_range_htf_ignores_zero_periods_when_start_and_end_given():
+    cal = FakeCalendar().holidays()
+    expected = date_range_htf(cal, "1D", "2020-01-01", "2020-01-31")
+    assert_index_equal(date_range_htf(cal, "1D", "2020-01-01", "2020-01-31", 0), expected)
 
 
 def test_date_range_htf_exceptions():
@@ -1482,7 +1531,7 @@ def test_date_range_htf_days():
     assert_index_equal(reference[-20:], date_range_htf(cal, "1D", None, "2021-01-01", 20))
     assert_index_equal(pd.DatetimeIndex([]), date_range_htf(cal, "D", "2020-01-01", "2020-01-01"))
 
-    # Following should test that _days_per_week doesn't underestimate? i think?
+    # Short ranges of a few days return every session up to end, with and without a stride (no undercount)
     assert_index_equal(reference[0:1], date_range_htf(cal, "D", "2020-01-01", "2020-01-02"))
     assert_index_equal(reference[0:5], date_range_htf(cal, "D", "2020-01-01", "2020-01-08"))
     assert_index_equal(reference[0:5:2], date_range_htf(cal, "2D", "2020-01-01", "2020-01-08"))
@@ -1950,6 +1999,27 @@ def test_date_range_htf_daily_stride_includes_aligned_end():
     pd.testing.assert_index_equal(actual, pd.DatetimeIndex(["2026-11-02"]).as_unit("ns"))
 
 
+@pytest.mark.parametrize(
+    "stride,start,end",
+    [
+        (2, "2262-04-10", "2262-04-11"),
+        (3, "2262-03-01", "2262-04-11"),
+    ],
+)
+def test_daily_stride_near_timestamp_limit(stride, start, end):
+    calendar = pd.offsets.CustomBusinessDay()
+    expected = pd.bdate_range(start, end)[::stride].as_unit("ns")
+    assert_index_equal(date_range_htf(calendar, f"{stride}D", start, end), expected)
+
+
+def test_daily_stride_uses_effective_business_calendar():
+    import numpy as np
+
+    calendar = pd.offsets.CustomBusinessDay(calendar=np.busdaycalendar(weekmask="1111111"))
+    expected = pd.date_range("2026-11-02", periods=8, freq="2D").as_unit("ns")
+    assert_index_equal(date_range_htf(calendar, "2D", "2026-11-02", "2026-11-16"), expected)
+
+
 def test_date_range_htf_weekly_right_includes_final_week():
     calendar = pd.offsets.CustomBusinessDay()
 
@@ -1968,4 +2038,24 @@ def test_date_range_htf_weekly_right_includes_final_week():
 
     # an anchor day that is open (WED) is returned when end falls on it
     actual = date_range_htf(calendar, "1W", "2026-11-02", "2026-11-11", day_anchor="WED")
+    pd.testing.assert_index_equal(actual, pd.DatetimeIndex(["2026-11-04", "2026-11-11"]).as_unit("ns"))
+
+
+def test_date_range_htf_weekly_right_periods_stay_in_bounds():
+    calendar = pd.offsets.CustomBusinessDay()
+
+    # start on Saturday 2026-11-07: the week that ended on Friday 11-06 is before start and is not returned
+    actual = date_range_htf(calendar, "1W", "2026-11-07", None, 2)
+    pd.testing.assert_index_equal(actual, pd.DatetimeIndex(["2026-11-13", "2026-11-20"]).as_unit("ns"))
+
+    # start on the week's last business day: that week is returned
+    actual = date_range_htf(calendar, "1W", "2026-11-06", None, 2)
+    pd.testing.assert_index_equal(actual, pd.DatetimeIndex(["2026-11-06", "2026-11-13"]).as_unit("ns"))
+
+    # end on Tuesday 2026-11-10 with an open anchor day (WED): Wednesday 11-11 is after end and is not returned
+    actual = date_range_htf(calendar, "1W", None, "2026-11-10", 2, day_anchor="WED")
+    pd.testing.assert_index_equal(actual, pd.DatetimeIndex(["2026-10-28", "2026-11-04"]).as_unit("ns"))
+
+    # end on the open anchor day itself: that day is returned
+    actual = date_range_htf(calendar, "1W", None, "2026-11-11", 2, day_anchor="WED")
     pd.testing.assert_index_equal(actual, pd.DatetimeIndex(["2026-11-04", "2026-11-11"]).as_unit("ns"))

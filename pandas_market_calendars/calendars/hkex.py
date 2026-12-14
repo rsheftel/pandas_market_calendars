@@ -399,16 +399,19 @@ class HKEXExchangeCalendar(MarketCalendar):
     Exchange calendar for Hong Kong Stock Exchange
 
     Open Time: 9:30 AM, Asia/Shanghai
-    LUNCH BREAK :facepalm: : 12:00 AM - 1:00 PM Asia/Shanghai
+    LUNCH BREAK :facepalm: : 12:00 PM - 1:00 PM Asia/Shanghai
     Close Time: 4:00 PM, Asia/Shanghai
     """
 
     aliases = ["HKEX"]
+    # Until 2011-03-04: 10:00-12:30, 14:30-16:00. From 2011-03-07: 09:30-12:00, 13:30-16:00.
+    # From 2012-03-05: 09:30-12:00, 13:00-16:00.
+    # https://www.hkex.com.hk/News/News-Release/2011/110303news
     regular_market_times = {
-        "market_open": ((None, time(9, 30)),),
+        "market_open": ((None, time(10)), ("2011-03-07", time(9, 30))),
         "market_close": ((None, time(16)),),
-        "break_start": ((None, time(12)),),
-        "break_end": ((None, time(13)),),
+        "break_start": ((None, time(12, 30)), ("2011-03-07", time(12))),
+        "break_end": ((None, time(14, 30)), ("2011-03-07", time(13, 30)), ("2012-03-05", time(13))),
     }
 
     @property

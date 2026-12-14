@@ -150,3 +150,29 @@ def test_tase_2026_election_day():
     expected = pd.DatetimeIndex([pd.Timestamp("2026-10-26"), pd.Timestamp("2026-10-28")])
 
     assert_index_equal(actual, expected)
+
+
+def test_tase_2021_2024_corrected_dates():
+    """
+    Closed: 2021-03-23 (Knesset election), 2022-05-04 (Memorial Day), 2024-02-27 (municipal elections).
+    Open: 2023-03-08 and 2024-03-25 (Shushan Purim), 2023-10-31 (municipal elections postponed by the war).
+
+    Globes daily TASE reports:
+    2021-03-23: https://www.globes.co.il/news/article.aspx?did=1001364832
+    2022-05-04: https://www.globes.co.il/news/article.aspx?did=1001410913
+    2023-03-08: https://www.globes.co.il/news/article.aspx?did=1001440597
+    2023-10-31: https://www.globes.co.il/news/article.aspx?did=1001461311
+    2024-02-27: https://www.globes.co.il/news/article.aspx?did=1001472292
+    2024-03-25: https://www.globes.co.il/news/article.aspx?did=1001474588
+    """
+    sessions = mcal.get_calendar("TASE").valid_days("2021-01-01", "2024-12-31")
+
+    for date in ["2021-03-23", "2022-05-04", "2024-02-27"]:
+        assert pd.Timestamp(date, tz="UTC") not in sessions
+
+    for date in ["2023-03-08", "2023-10-31", "2024-03-25"]:
+        assert pd.Timestamp(date, tz="UTC") in sessions
+
+    # neighbouring trading days are unchanged
+    for date in ["2021-03-22", "2022-05-03", "2023-03-09", "2023-11-01", "2024-02-28", "2024-03-26"]:
+        assert pd.Timestamp(date, tz="UTC") in sessions
