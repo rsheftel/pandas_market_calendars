@@ -1040,6 +1040,39 @@ def test_date_range_end_aligns_to_last_session():
     assert_index_equal(mcal.date_range(schedule, "2h", end="2020-03-09 17:00", periods=2), expected[-2:])
 
 
+@pytest.mark.parametrize("day,last_label", [("2026-11-01", "2026-11-02 00:00"), ("2026-03-08", "2026-03-09 00:00")])
+@pytest.mark.parametrize("session", ["closed", "closed_masked"])
+def test_date_range_closed_ends_at_midnight_on_dst_change_day(day, last_label, session):
+    # The 'closed' session wraps to midnight of the next calendar day. On the 25 and 23 hour days of a
+    # DST change that is not 24 hours after the previous midnight.
+    tz = "America/New_York"
+    schedule = pd.DataFrame(
+        {"market_open": [pd.Timestamp(f"{day} 09:30", tz=tz)], "market_close": [pd.Timestamp(f"{day} 16:00", tz=tz)]},
+        index=pd.DatetimeIndex([day]),
+    )
+
+    result = mcal.date_range(schedule, "1h", closed="both", session=session)
+
+    assert result[0] == pd.Timestamp(f"{day} 16:00", tz=tz)
+    assert result[-1] == pd.Timestamp(last_label, tz=tz)
+
+
+def test_date_range_closed_masked_split_ends_at_midnight_on_dst_change_day():
+    # The long close between the sessions is split at midnight, which is the next calendar day on a 25 hour day.
+    tz = "America/New_York"
+    schedule = pd.DataFrame(
+        {
+            "market_open": [pd.Timestamp("2026-11-01 09:30", tz=tz), pd.Timestamp("2026-11-04 09:30", tz=tz)],
+            "market_close": [pd.Timestamp("2026-11-01 16:00", tz=tz), pd.Timestamp("2026-11-04 16:00", tz=tz)],
+        },
+        index=pd.DatetimeIndex(["2026-11-01", "2026-11-04"]),
+    )
+
+    result = mcal.date_range(schedule, "6h", closed="both", session="closed_masked")
+
+    assert pd.Timestamp("2026-11-02 00:00", tz=tz) in result
+
+
 @pytest.mark.parametrize("tz", ["America/New_York", "Asia/Ulaanbaatar", "UTC"])
 def test_date_range_catch_periods_err(tz):
     cal = FakeETHCalendar()
