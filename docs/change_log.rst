@@ -1,6 +1,10 @@
 Change Log
 ==========
 
+5.7.3 (12/14/2026)
+~~~~~~~~~~~~~~~~~~
+- Placeholder for upcoming changes
+
 5.7.2 (12/14/2026)
 ~~~~~~~~~~~~~~~~~~
 - Closed TASE on 2021-03-23 (Knesset election), 2022-05-04 (Memorial Day) and 2024-02-27 (municipal elections), and opened it on 2023-03-08, 2023-10-31 and 2024-03-25 (PR #553)
