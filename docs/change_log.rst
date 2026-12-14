@@ -12,6 +12,7 @@ Change Log
 - Fixed mark_session returning NaN instead of closed for a timestamp at the first market open when that open falls exactly on midnight of the schedule's timezone (PR #559)
 - Fixed daily-stride date_range_htf raising OutOfBoundsDatetime near the 2262 timestamp limit and dropping sessions on seven-day business calendars (PR #560)
 - Removed the unused internal _days_per_week helper and its tests, no longer needed after PR #560
+- Fixed date_range with session="closed" and session="closed_masked" ending the wrap-around session an hour off midnight on daylight saving change days (PR #561)
 
 5.7.1 (11/26/2026)
 ~~~~~~~~~~~~~~~~~~
