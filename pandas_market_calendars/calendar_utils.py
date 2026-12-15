@@ -1192,7 +1192,18 @@ def _cal_WMQY_range(
                 if "W-" in freq and _dr_end == normalized_end:
                     _dr_end = _dr_end + pd.Timedelta("1D")
 
-    _range = pd.date_range(_dr_start, _dr_end, periods, freq).to_series().apply(roll_func)
+    def _rolled_unique(count: int | None) -> pd.Series:
+        # A period without any open day rolls onto the neighbouring period's day, so keep each day once
+        return pd.date_range(_dr_start, _dr_end, count, freq).to_series().apply(roll_func).drop_duplicates()
+
+    _range = _rolled_unique(periods)
+    if periods is not None:
+        # Collapsed periods leave fewer than `periods` days, so request more until the count is met
+        requested = periods
+        while len(_range) < periods and requested < 4 * periods + 52:
+            requested += periods - len(_range)
+            _range = _rolled_unique(requested)
+        _range = _range.iloc[:periods] if start is not None else _range.iloc[-periods:]
 
     # Ensure that Rolled Timestamps are in the desired range When given both Start and End
     if start is not None and end is not None:

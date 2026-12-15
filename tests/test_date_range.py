@@ -2059,3 +2059,27 @@ def test_date_range_htf_weekly_right_periods_stay_in_bounds():
     # end on the open anchor day itself: that day is returned
     actual = date_range_htf(calendar, "1W", None, "2026-11-11", 2, day_anchor="WED")
     pd.testing.assert_index_equal(actual, pd.DatetimeIndex(["2026-11-04", "2026-11-11"]).as_unit("ns"))
+
+
+def test_date_range_htf_weeks_skip_fully_closed_weeks():
+    # Golden Week 2019 on XTKS closed the whole week of 2019-04-29, and 2019-05-06 was a holiday too, so both
+    # weeks rolled onto 2019-05-07. The 2016 National Day week on XSHG (2016-10-03) closed with no open day.
+    tokyo = mcal.get_calendar("XTKS").holidays()
+    shanghai = mcal.get_calendar("XSHG").holidays()
+
+    actual = date_range_htf(tokyo, "1W", "2019-04-15", "2019-05-20", closed="left")
+    expected = ["2019-04-15", "2019-04-22", "2019-05-07", "2019-05-13", "2019-05-20"]
+    pd.testing.assert_index_equal(actual, pd.DatetimeIndex(expected).as_unit("ns"))
+
+    actual = date_range_htf(shanghai, "1W", "2016-09-19", "2016-10-23", closed="right")
+    expected = ["2016-09-23", "2016-09-30", "2016-10-14", "2016-10-21"]
+    pd.testing.assert_index_equal(actual, pd.DatetimeIndex(expected).as_unit("ns"))
+
+    # periods still counts distinct days, in both directions
+    actual = date_range_htf(tokyo, "1W", "2019-04-15", None, 5, closed="left")
+    expected = ["2019-04-15", "2019-04-22", "2019-05-07", "2019-05-13", "2019-05-20"]
+    pd.testing.assert_index_equal(actual, pd.DatetimeIndex(expected).as_unit("ns"))
+
+    actual = date_range_htf(tokyo, "1W", None, "2019-05-31", 5, closed="left")
+    expected = ["2019-04-22", "2019-05-07", "2019-05-13", "2019-05-20", "2019-05-27"]
+    pd.testing.assert_index_equal(actual, pd.DatetimeIndex(expected).as_unit("ns"))
