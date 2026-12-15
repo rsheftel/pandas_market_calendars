@@ -3,7 +3,7 @@ Change Log
 
 5.7.3 (12/14/2026)
 ~~~~~~~~~~~~~~~~~~
-- Fixed week, month, quarter and year date_range_htf returning the same day twice when a whole period is closed, such as Golden Week on XTKS, and keeping `periods` counted in distinct days
+- Fixed week, month, quarter and year date_range_htf returning the same day twice when a whole period is closed, such as Golden Week on XTKS, and keeping `periods` counted in distinct days (PR #563)
 
 5.7.2 (12/14/2026)
 ~~~~~~~~~~~~~~~~~~
