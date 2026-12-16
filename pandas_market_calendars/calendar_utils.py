@@ -484,13 +484,17 @@ def date_range(
     if len(session_list) == 0:
         return pd.DatetimeIndex([], dtype="datetime64[ns, UTC]")
 
+    dtype = schedule[session_list[0][0]].dtype
+    if schedule.empty:
+        # Weekend-only schedules have untyped columns. Empty slices retain their original timezone.
+        return pd.DatetimeIndex([], dtype=dtype if isinstance(dtype, pd.DatetimeTZDtype) else "datetime64[ns, UTC]")
+
     session_times = _reconfigure_schedule(schedule, session_list, mask)
     # Trim off all 0 length sessions
     session_times = session_times[session_times.start.ne(session_times.end)]
     _error_check_sessions(session_times, frequency, closed, force_close)
 
     tz = schedule[session_list[0][0]].dt.tz  # copy tz info from schedule
-    dtype = schedule[session_list[0][0]].dtype  # copy dtype info from schedule
     start, end, periods = _standardize_times(schedule, start, end, periods, tz)
 
     time_series = _calc_time_series(session_times, frequency, closed, force_close, start, end, periods)
