@@ -3,7 +3,7 @@ Change Log
 
 Unreleased
 ~~~~~~~~~~
-- Fixed date_range raising on empty schedules, including weekends with no trading sessions.
+- Fixed date_range raising AttributeError or IndexError on schedules with no trading days, such as a weekend-only range, by returning an empty DatetimeIndex (PR #565)
 
 5.7.3 (12/14/2026)
 ~~~~~~~~~~~~~~~~~~
