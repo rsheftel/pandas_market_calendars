@@ -22,6 +22,23 @@ from tests.test_market_calendar import FakeBreakCalendar, FakeCalendar, FakeETHC
 # region ---- ---- ---- Date Range LTF ---- ---- ----
 
 
+@pytest.mark.parametrize("session", ["RTH", "closed", "closed_masked"])
+def test_date_range_weekend_only_schedule(session: str) -> None:
+    schedule = mcal.get_calendar("NYSE").schedule("2024-01-06", "2024-01-07")
+
+    result = mcal.date_range(schedule, "1h", session=session)
+
+    assert_index_equal(result, pd.DatetimeIndex([], dtype="datetime64[ns, UTC]"))
+
+
+def test_date_range_empty_slice_keeps_schedule_dtype() -> None:
+    schedule = mcal.get_calendar("NYSE").schedule("2024-01-05", "2024-01-05", tz="America/New_York").iloc[:0]
+
+    result = mcal.date_range(schedule, "1h", start="2024-01-06", end="2024-01-07")
+
+    assert_index_equal(result, pd.DatetimeIndex([], dtype=schedule["market_open"].dtype))
+
+
 @pytest.mark.parametrize("timezone", ["UTC", "America/New_York", "Europe/Berlin"])
 @pytest.mark.parametrize("numeric_bound", ["start", "end"])
 def test_date_range_posix_bounds(timezone: str, numeric_bound: str) -> None:
