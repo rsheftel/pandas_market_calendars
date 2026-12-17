@@ -641,6 +641,12 @@ def test_jp_substitute_holidays():
     assert pd.Timestamp("2026-09-22") not in schedule.index  # Silver Week bridge holiday
 
 
+def test_jp_holidays_before_2022():
+    schedule = sifma_jp.schedule("2018-01-01", "2021-12-31")
+    for date in ["2018-12-24", "2019-07-15", "2019-08-12", "2020-07-23", "2020-08-10", "2021-07-23", "2021-08-09"]:
+        assert pd.Timestamp(date) not in schedule.index
+
+
 def test_jp_new_year_bank_holidays():
     schedule = sifma_jp.schedule("2024-01-01", "2026-01-31")
     for date in ["2024-01-02", "2024-01-03", "2025-01-02", "2025-01-03", "2026-01-02"]:
