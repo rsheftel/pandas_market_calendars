@@ -6,6 +6,7 @@ Change Log
 - Fixed week, month, quarter and year date_range_htf returning the same day twice when a whole period is closed, such as Golden Week on XTKS, and keeping `periods` counted in distinct days (PR #563)
 - Closed ICE early at 13:00 on Juneteenth from 2022, matching ICE's stock index and mortgage index futures (PR #564)
 - Fixed date_range raising AttributeError or IndexError on schedules with no trading days, such as a weekend-only range, by returning an empty DatetimeIndex (PR #565)
+- Closed SIFMA JP on Marine Day, Mountain Day, Sports Day and the Emperor's Birthday before 2022, including the 2020 and 2021 Olympic moves, matching the JPX rules (PR #566)
 
 5.7.2 (12/14/2026)
 ~~~~~~~~~~~~~~~~~~
