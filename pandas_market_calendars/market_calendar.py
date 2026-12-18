@@ -429,6 +429,14 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
         return []
 
     @property
+    def adhoc_sessions(self) -> list[Any]:
+        """
+
+        :return: list of ad-hoc trading sessions outside the weekmask
+        """
+        return []
+
+    @property
     def weekmask(self) -> str:
         return "Mon Tue Wed Thu Fri"
 
@@ -599,7 +607,24 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
         :param tz: time zone in either string or pytz.timezone
         :return: DatetimeIndex of valid business days
         """
-        return pd.date_range(start_date, end_date, freq=self.holidays(), normalize=True, tz=tz)
+        days = pd.date_range(start_date, end_date, freq=self.holidays(), normalize=True, tz=tz)
+        sessions = self.adhoc_sessions
+        if not sessions:
+            return days
+
+        bound_days = pd.date_range(start_date, end_date, freq="D", normalize=True, tz=tz)
+        if bound_days.empty:
+            return days
+
+        adhoc = pd.DatetimeIndex(sessions).normalize()
+        if adhoc.tz is not None:
+            adhoc = adhoc.tz_localize(None)
+        if days.tz is not None:
+            adhoc = adhoc.tz_localize(days.tz, nonexistent="shift_forward", ambiguous=False)
+        adhoc = adhoc[(adhoc >= bound_days[0]) & (adhoc <= bound_days[-1])]
+        if adhoc.empty:
+            return days
+        return days.union(adhoc).sort_values()
 
     def _get_market_times(self, start: str, end: str) -> list[str]:
         mts = self._market_times
@@ -926,6 +951,7 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
     ) -> pd.DatetimeIndex:
         """
         Returns a Normalized DatetimeIndex from the start-date to End-Date for Time periods of 1D and Higher.
+        Note: builds ranges from ``holidays()`` directly and does not include ``adhoc_sessions``.
 
         PARAMETERS:
 

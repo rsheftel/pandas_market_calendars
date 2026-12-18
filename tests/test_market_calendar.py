@@ -1587,6 +1587,71 @@ def test_ec_schedule():
     assert_frame_equal(ours, theirs)
 
 
+def test_adhoc_sessions():
+    class AdhocSessionCalendar(MarketCalendar):
+        regular_market_times = {
+            "market_open": ((None, time(9, 15)),),
+            "market_close": ((None, time(15, 30)),),
+        }
+
+        @property
+        def name(self):
+            return "ADHOC_TEST"
+
+        @property
+        def tz(self):
+            return ZoneInfo("Asia/Calcutta")
+
+        @property
+        def adhoc_sessions(self):
+            return ["2023-11-12", "2024-01-20", "2024-03-02"]
+
+        @property
+        def special_opens_adhoc(self):
+            return [(time(18, 15), ["2023-11-12"])]
+
+        @property
+        def special_closes_adhoc(self):
+            return [(time(19, 15), ["2023-11-12"])]
+
+    assert FakeCalendar().adhoc_sessions == []
+
+    cal = AdhocSessionCalendar()
+    days = cal.valid_days("2023-11-10", "2023-11-14")
+    expected = pd.DatetimeIndex(["2023-11-10", "2023-11-12", "2023-11-13", "2023-11-14"], tz="UTC")
+    assert_index_equal(days, expected)
+
+    # Filtered strictly to requested bounds and localized to requested tz
+    local_days = cal.valid_days("2024-01-19", "2024-01-22", tz="Asia/Calcutta")
+    assert pd.Timestamp("2024-01-20", tz="Asia/Calcutta") in local_days
+    assert pd.Timestamp("2023-11-12", tz="Asia/Calcutta") not in local_days
+    assert pd.Timestamp("2024-03-02", tz="Asia/Calcutta") not in local_days
+
+    naive_days = cal.valid_days("2023-11-10", "2023-11-13", tz=None)
+    assert naive_days.tz is None
+    assert pd.Timestamp("2023-11-12") in naive_days
+
+    # Inverted bounds and ranges containing no ad-hoc sessions return base valid_days unchanged
+    assert cal.valid_days("2023-11-14", "2023-11-10").empty
+    no_adhoc_days = cal.valid_days("2023-11-15", "2023-11-17")
+    assert_index_equal(no_adhoc_days, pd.DatetimeIndex(["2023-11-15", "2023-11-16", "2023-11-17"], tz="UTC"))
+
+    # Tz-aware ad-hoc timestamps are normalized safely
+    class TzAwareAdhocCalendar(AdhocSessionCalendar):
+        @property
+        def adhoc_sessions(self):
+            return [pd.Timestamp("2023-11-12", tz="UTC")]
+
+    tz_aware_days = TzAwareAdhocCalendar().valid_days("2023-11-11", "2023-11-13")
+    assert pd.Timestamp("2023-11-12", tz="UTC") in tz_aware_days
+
+    sched = cal.schedule("2023-11-10", "2023-11-13", tz="Asia/Calcutta")
+    assert pd.Timestamp("2023-11-12") in sched.index
+    assert sched.loc["2023-11-12", "market_open"] == pd.Timestamp("2023-11-12 18:15", tz="Asia/Calcutta")
+    assert sched.loc["2023-11-12", "market_close"] == pd.Timestamp("2023-11-12 19:15", tz="Asia/Calcutta")
+    assert sched.loc["2023-11-13", "market_open"] == pd.Timestamp("2023-11-13 09:15", tz="Asia/Calcutta")
+
+
 def test_ec_schedule_property_close_times():
     # exchange_calendars defines the XSGO close_times as a property, not a class attribute
     mcal_xsgo = get_calendar("XSGO")
