@@ -7,6 +7,7 @@ Change Log
 - Closed ICE early at 13:00 on Juneteenth from 2022, matching ICE's stock index and mortgage index futures (PR #564)
 - Fixed date_range raising AttributeError or IndexError on schedules with no trading days, such as a weekend-only range, by returning an empty DatetimeIndex (PR #565)
 - Closed SIFMA JP on Marine Day, Mountain Day, Sports Day and the Emperor's Birthday before 2022, including the 2020 and 2021 Olympic moves, matching the JPX rules (PR #566)
+- Fixed date_range with session="closed_masked" to mask only gaps between local day boundaries, excluding skipped dates and avoiding grid resets across adjacent dates when intervals exceed 24 hours (PR #567)
 
 5.7.2 (12/14/2026)
 ~~~~~~~~~~~~~~~~~~
