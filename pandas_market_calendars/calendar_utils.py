@@ -626,6 +626,18 @@ def _standardize_times(
     return start, end, periods
 
 
+def _local_midnight(days: pd.Series, tz: Any) -> pd.Series:
+    # Pick the first occurrence of a repeated midnight.
+    midnight = days.dt.tz_localize(tz, ambiguous=True, nonexistent="NaT")
+    if midnight.hasnans:
+        # When the clock skips midnight, advance from the last second before the jump.
+        # Pandas shift_forward can round to the next hour even for a 15-minute change.
+        second = pd.Timedelta(seconds=1)
+        before = (days[midnight.isna()] - second).dt.tz_localize(tz, ambiguous=False)
+        midnight = midnight.fillna(before + second)
+    return midnight
+
+
 def _reconfigure_schedule(schedule: pd.DataFrame, session_list: list[SessionPair], mask_close: bool) -> pd.DataFrame:
     "Reconfigure a schedule into a sorted dataframe of [start, end] times for each session"
 
@@ -654,8 +666,13 @@ def _reconfigure_schedule(schedule: pd.DataFrame, session_list: list[SessionPair
         tmp.iloc[-1, 1] = tmp.iloc[-1, 0].normalize() + pd.DateOffset(days=1)
 
         if mask_close:
-            # Do some additional work to split 'closed' sessions that span weekends/holidays
-            sessions_to_split = tmp["end"] - tmp["start"] > pd.Timedelta("1D")
+            # Split only when there is a gap between local day boundaries.
+            start_day = tmp["start"].dt.tz_localize(None).dt.normalize()
+            end_day = tmp["end"].dt.tz_localize(None).dt.normalize()
+            tz = tmp["start"].dt.tz
+            stop = _local_midnight(start_day + pd.Timedelta("1D"), tz)
+            resume = _local_midnight(end_day, tz)
+            sessions_to_split = stop < resume
 
             split_strt = tmp[sessions_to_split]["start"]
             split_end = tmp[sessions_to_split]["end"]
@@ -664,14 +681,14 @@ def _reconfigure_schedule(schedule: pd.DataFrame, session_list: list[SessionPair
                 pd.DataFrame(  # From start of the long close to Midnight
                     {
                         "start": split_strt,
-                        "end": split_strt.dt.normalize() + pd.DateOffset(days=1),
+                        "end": stop[sessions_to_split],
                     }
                 ).set_index("start", drop=False)
             )
             sessions.append(
                 pd.DataFrame(  # From Midnight to the end of the long close
                     {
-                        "start": split_end.dt.normalize(),
+                        "start": resume[sessions_to_split],
                         "end": split_end,
                     }
                 ).set_index("start", drop=False)

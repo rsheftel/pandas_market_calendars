@@ -1074,6 +1074,72 @@ def test_date_range_closed_ends_at_midnight_on_dst_change_day(day, last_label, s
     assert result[-1] == pd.Timestamp(last_label, tz=tz)
 
 
+@pytest.mark.parametrize("tz, boundary", [("America/New_York", "00:00"), ("America/Havana", "01:00")])
+def test_date_range_closed_masked_skips_short_dst_day(tz: str, boundary: str) -> None:
+    # Only 23.5 hours elapse, but there is a full local day to mask. Havana skips midnight itself.
+    schedule = pd.DataFrame(
+        {
+            "market_open": pd.DatetimeIndex(["2026-03-07 00:15", "2026-03-09 00:15"], tz=tz),
+            "market_close": pd.DatetimeIndex(["2026-03-07 23:45", "2026-03-09 23:45"], tz=tz),
+        },
+        index=pd.DatetimeIndex(["2026-03-07", "2026-03-09"]),
+    )
+
+    result = mcal.date_range(schedule, "6h", closed="both", session="closed_masked")
+
+    expected = pd.DatetimeIndex(
+        [
+            "2026-03-07 23:45",
+            f"2026-03-08 {boundary}",
+            "2026-03-09 00:00",
+            "2026-03-09 00:15",
+            "2026-03-09 23:45",
+            "2026-03-10 00:00",
+        ],
+        tz=tz,
+    )
+    assert_index_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "tz, first, second, next_open",
+    [
+        ("America/New_York", "2026-03-08", "2026-03-09", "01:00"),  # 23h15 elapsed, 24h15 by the clock
+        ("America/New_York", "2026-11-01", "2026-11-02", "00:15"),  # 24h30 elapsed, 23h30 by the clock
+        ("Pacific/Apia", "2011-12-29", "2011-12-31", "00:15"),  # December 30 did not exist
+        ("America/New_York", "2026-11-02", "2026-11-03", "01:00"),  # 24h15 without a clock change
+    ],
+)
+def test_date_range_closed_masked_keeps_adjacent_days(tz: str, first: str, second: str, next_open: str) -> None:
+    schedule = pd.DataFrame(
+        {
+            "market_open": pd.DatetimeIndex([f"{first} 00:00", f"{second} {next_open}"], tz=tz),
+            "market_close": pd.DatetimeIndex([f"{first} 00:45", f"{second} 02:10"], tz=tz),
+        },
+        index=pd.DatetimeIndex([first, second]),
+    )
+
+    result = mcal.date_range(schedule, "6h", closed="both", session="closed_masked")
+
+    assert_index_equal(result, mcal.date_range(schedule, "6h", closed="both", session="closed"))
+
+
+def test_date_range_closed_masked_short_midnight_jump() -> None:
+    # The first local time on January 1 is 00:15, before the session starts at 00:30.
+    tz = "Asia/Kathmandu"
+    schedule = pd.DataFrame(
+        {
+            "market_open": pd.DatetimeIndex(["1985-12-30 06:00", "1986-01-01 00:30", "1986-01-02 01:00"], tz=tz),
+            "market_close": pd.DatetimeIndex(["1985-12-30 23:45", "1986-01-01 01:30", "1986-01-02 05:00"], tz=tz),
+        },
+        index=pd.DatetimeIndex(["1985-12-30", "1986-01-01", "1986-01-02"]),
+    )
+
+    result = mcal.date_range(schedule, "6h", closed="both", session="closed_masked")
+
+    assert result[2] == pd.Timestamp("1986-01-01 00:15", tz=tz)
+
+
 def test_date_range_closed_masked_split_ends_at_midnight_on_dst_change_day():
     # The long close between the sessions is split at midnight, which is the next calendar day on a 25 hour day.
     tz = "America/New_York"
