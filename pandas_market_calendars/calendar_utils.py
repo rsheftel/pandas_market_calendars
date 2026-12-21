@@ -103,19 +103,19 @@ def mark_session(
 
     start = timestamps[0]
     end = timestamps[-1]
-    if start < schedule.iloc[0, 0]:
-        raise ValueError(
-            f"Insufficient Schedule. Needed Start-Time: {start.normalize().tz_localize(None)}. "
-            f"Schedule starts at: {schedule.iloc[0, 0]}"
-        )
+    # The schedule index holds local dates. Midnight may be missing or ambiguous in the timezone.
+    start_date = start.tz_localize(None).normalize()
+    end_date = end.tz_localize(None).normalize()
+    first_open = schedule.iloc[0, 0]
+    if start < first_open:
+        raise ValueError(f"Insufficient Schedule. Needed Start-Time: {start_date}. Schedule starts at: {first_open}")
     if end > schedule.iloc[-1, -1]:
         raise ValueError(
-            f"Insufficient Schedule. Needed End-Time: {end.normalize().tz_localize(None)}. "
-            f"Schedule ends at: {schedule.iloc[-1, -1]}"
+            f"Insufficient Schedule. Needed End-Time: {end_date}. Schedule ends at: {schedule.iloc[-1, -1]}"
         )
 
-    lte_end = schedule.index <= end.normalize().tz_localize(None)
-    gte_start = schedule.index >= start.normalize().tz_localize(None)
+    lte_end = schedule.index <= end_date
+    gte_start = schedule.index >= start_date
 
     # Shift both by 1 to keep an extra row on either end if available. Needed in some edge cases.
     gte_start = np.append(gte_start, True)[1:]  # Shifts gte_start by one to the left.
@@ -131,9 +131,8 @@ def mark_session(
 
     # Append on additional Edge-Case Bins so result doesn't include NaNs
     bins = schedule.to_numpy().flatten()
-    # Pad before midnight of the first day so a market open exactly at midnight keeps its leading 'closed' bin.
-    bins = np.insert(bins, 0, bins[0].normalize() - pd.Timedelta("1D"))
-    # Start from the last boundary so the padding stays after it on a 25-hour day.
+    # Pad before the untrimmed schedule so the first timestamp is covered without localizing midnight.
+    bins = np.insert(bins, 0, first_open - pd.Timedelta("1D"))
     bins = np.append(bins, bins[-1] + pd.Timedelta("1D"))
 
     bins, _ind, _counts = np.unique(bins, return_index=True, return_counts=True)
