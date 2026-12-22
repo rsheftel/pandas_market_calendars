@@ -9,6 +9,7 @@ Change Log
 - Closed SIFMA JP on Marine Day, Mountain Day, Sports Day and the Emperor's Birthday before 2022, including the 2020 and 2021 Olympic moves, matching the JPX rules (PR #566)
 - Fixed date_range with session="closed_masked" to mask only gaps between local day boundaries, excluding skipped dates and avoiding grid resets across adjacent dates when intervals exceed 24 hours (PR #567)
 - Fixed mark_session raising on valid timestamps when local midnight was skipped or repeated, such as in Cairo or Amman (PR #568)
+- Closed XKRX on Constitution Day (July 17) from 2026, moved to the following Monday when it falls on a weekend (PR #569)
 
 5.7.2 (12/14/2026)
 ~~~~~~~~~~~~~~~~~~
