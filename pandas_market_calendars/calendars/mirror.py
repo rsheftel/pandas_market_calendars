@@ -8,6 +8,7 @@ from typing import Any
 
 import exchange_calendars
 import pandas as pd
+from pandas.tseries.holiday import Holiday, next_monday
 from pandas.tseries.offsets import CustomBusinessDay
 
 from pandas_market_calendars.market_calendar import HolidayCalendar, MarketCalendar
@@ -35,6 +36,17 @@ MIRROR_ADHOC_HOLIDAYS = {
         pd.Timestamp("1995-03-21"),  # Vernal Equinox Day
         pd.Timestamp("1996-03-20"),  # Vernal Equinox Day
         pd.Timestamp("1996-09-23"),  # Autumnal Equinox Day
+    ],
+}
+
+# Constitution Day is a Korean public holiday again from 2026, and exchange_calendars does not have it yet. When July 17
+# is a Saturday or Sunday, the first day after it that is not a holiday is a substitute holiday. No other Korean public
+# holiday falls in July, so that is the Monday. Presidential Decree No. 36290, articles 2 and 3, and the KRX schedule:
+# https://www.law.go.kr/lsInfoP.do?lsiSeq=285779&viewCls=lsRvsDocInfoR
+# https://global.krx.co.kr/contents/GLB/05/0501/0501110000/GLB0501110000.jsp
+MIRROR_HOLIDAY_RULES = {
+    "XKRX": [
+        Holiday("Constitution Day", month=7, day=17, start_date="2026-01-01", observance=next_monday),
     ],
 }
 
@@ -111,9 +123,10 @@ class TradingCalendar(MarketCalendar):
     def regular_holidays(self) -> Any:
         regular_holidays = self._ec.regular_holidays
         start_date = MIRROR_HOLIDAY_START_DATES.get(self.name)
-        if start_date is None or regular_holidays is None or not hasattr(regular_holidays, "rules"):
+        extra = MIRROR_HOLIDAY_RULES.get(self.name, [])
+        if (start_date is None and not extra) or regular_holidays is None or not hasattr(regular_holidays, "rules"):
             return regular_holidays
-        return HolidayCalendar(rules=regular_holidays.rules, start_date=start_date)
+        return HolidayCalendar(rules=[*regular_holidays.rules, *extra], start_date=start_date)
 
     @property
     def adhoc_holidays(self) -> list[Any]:
