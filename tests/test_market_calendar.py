@@ -1212,6 +1212,23 @@ def test_early_closes():
     assert cal.early_closes(schedule).empty
 
 
+def test_empty_schedule_keeps_datetime_dtypes():
+    cal = get_calendar("NYSE")
+
+    # A weekend-only range has no valid days; the empty schedule must still
+    # carry tz-aware datetime columns like a non-empty one.
+    schedule = cal.schedule("2024-01-06", "2024-01-07")
+    assert schedule.empty
+    for column in ("market_open", "market_close"):
+        assert isinstance(schedule[column].dtype, pd.DatetimeTZDtype)
+
+    assert cal.early_closes(schedule).empty
+    assert cal.late_opens(schedule).empty
+
+    schedule = cal.schedule("2024-01-06", "2024-01-07", tz="America/New_York")
+    assert str(schedule["market_open"].dtype.tz) == "America/New_York"
+
+
 def test_late_opens():
     cal = FakeCalendar()
     schedule = cal.schedule("1902-03-01", "1902-03-06")
