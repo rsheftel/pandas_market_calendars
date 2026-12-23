@@ -716,6 +716,13 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
         self._special_dates_cache[cache_key] = special
         return special
 
+    @staticmethod
+    def _empty_schedule(market_times: Any, tz: Any) -> pd.DataFrame:
+        # Keep the tz-aware datetime dtypes a non-empty schedule would have, so
+        # downstream helpers (early_closes, late_opens, .dt accessors) work on it.
+        empty = pd.DatetimeIndex([], tz=tz)
+        return pd.DataFrame({name: empty for name in market_times}, index=pd.DatetimeIndex([], freq="C"))
+
     def schedule(
         self,
         start_date: Any,
@@ -767,7 +774,7 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
             market_times = self._market_times
 
         if not _all_days.size:  # If no valid days return an empty DataFrame
-            return pd.DataFrame(columns=market_times, index=pd.DatetimeIndex([], freq="C"))
+            return self._empty_schedule(market_times, tz)
 
         return self.schedule_from_days(_all_days, tz, start, end, force_special_times, market_times, interruptions)
 
@@ -872,7 +879,7 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
             market_times = self._market_times
 
         if not days.size:  # If no days return an empty DataFrame, as schedule() does
-            return pd.DataFrame(columns=market_times, index=pd.DatetimeIndex([], freq="C"))
+            return self._empty_schedule(market_times, tz)
 
         _adj_others = force_special_times is True
         _adj_col = force_special_times is not None
