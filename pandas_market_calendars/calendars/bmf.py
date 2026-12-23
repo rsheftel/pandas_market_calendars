@@ -16,7 +16,7 @@ from datetime import time
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from pandas import Timestamp
+from pandas import Timestamp, bdate_range
 from pandas.tseries.holiday import (
     AbstractHolidayCalendar,
     Day,
@@ -150,6 +150,7 @@ class BMFExchangeCalendar(MarketCalendar):
 
     Open Time: 10:00 AM, Brazil/Sao Paulo
     Close Time: 5:00 PM, Brazil/Sao Paulo
+    Since November 4, 2019: 6:00 PM while New York is on standard time (November to March)
 
     Regularly-Observed Holidays:
     - Universal Confraternization (New year's day, Jan 1)
@@ -220,3 +221,9 @@ class BMFExchangeCalendar(MarketCalendar):
     @property
     def special_opens(self) -> list[Any]:
         return [(time(13, 1), AbstractHolidayCalendar(rules=[QuartaCinzas]))]
+
+    @property
+    def special_closes_adhoc(self) -> list[Any]:
+        # Brazil has no daylight saving time since 2019, so B3 closes an hour later when New York is on standard time.
+        days = bdate_range("2019-11-04", "2100-12-31", tz="America/New_York")
+        return [(time(18), [day.tz_localize(None) for day in days if not day.dst()])]
