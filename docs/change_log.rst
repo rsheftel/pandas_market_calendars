@@ -11,6 +11,7 @@ Change Log
 - Fixed mark_session raising on valid timestamps when local midnight was skipped or repeated, such as in Cairo or Amman (PR #568)
 - Closed XKRX on Constitution Day (July 17) from 2026, moved to the following Monday when it falls on a weekend (PR #569)
 - Fixed empty schedules (a range with no valid days, or schedule_from_days on an empty index) returning object-dtype market_open/market_close columns, so they keep the tz-aware datetime dtypes of a non-empty schedule (PR #571)
+- Closed BMF at 18:00 instead of 17:00 on days from November 4, 2019 while New York is on standard time (PR #572)
 
 5.7.2 (12/14/2026)
 ~~~~~~~~~~~~~~~~~~
