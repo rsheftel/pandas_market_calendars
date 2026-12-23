@@ -10,6 +10,7 @@ Change Log
 - Fixed date_range with session="closed_masked" to mask only gaps between local day boundaries, excluding skipped dates and avoiding grid resets across adjacent dates when intervals exceed 24 hours (PR #567)
 - Fixed mark_session raising on valid timestamps when local midnight was skipped or repeated, such as in Cairo or Amman (PR #568)
 - Closed XKRX on Constitution Day (July 17) from 2026, moved to the following Monday when it falls on a weekend (PR #569)
+- Fixed empty schedules (a range with no valid days, or schedule_from_days on an empty index) returning object-dtype market_open/market_close columns, so they keep the tz-aware datetime dtypes of a non-empty schedule (PR #571)
 
 5.7.2 (12/14/2026)
 ~~~~~~~~~~~~~~~~~~
