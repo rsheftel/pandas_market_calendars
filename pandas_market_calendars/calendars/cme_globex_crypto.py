@@ -17,7 +17,8 @@ from pandas_market_calendars.holidays.cme_globex import (
     ChristmasEveFrom2024,
     ChristmasEveThrough2023,
     FridayAfterThanksgivingFrom2024,
-    USIndependenceDayFrom2022,
+    USIndependenceDayFrom2022Through2024,
+    USIndependenceDayFrom2027,
     USIndependenceDayPre2022,
     USJuneteenthFrom2022,
     USLaborDayFrom2022,
@@ -159,7 +160,8 @@ class CMEGlobexCryptoExchangeCalendar(CMEGlobexBaseExchangeCalendar):
                         USPresidentsDayFrom2022,
                         USMemorialDayFrom2022,
                         USJuneteenthFrom2022,
-                        USIndependenceDayFrom2022,
+                        USIndependenceDayFrom2022Through2024,
+                        USIndependenceDayFrom2027,
                         USLaborDayFrom2022,
                         USThanksgivingDayFrom2022,
                     ]
@@ -169,5 +171,8 @@ class CMEGlobexCryptoExchangeCalendar(CMEGlobexBaseExchangeCalendar):
 
     @property
     def special_closes_adhoc(self) -> list[Any]:
-        # July 4th on a Friday
-        return [(dt.time(12, tzinfo=ZoneInfo("America/Chicago")), ["2025-07-04"])]
+        # July 4th on a Friday, and July 4th observed on a Friday
+        return [
+            (dt.time(12, tzinfo=ZoneInfo("America/Chicago")), ["2025-07-04"]),
+            (dt.time(16, tzinfo=ZoneInfo("America/Chicago")), ["2026-07-03"]),
+        ]
