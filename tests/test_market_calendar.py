@@ -1235,6 +1235,17 @@ def test_late_opens():
     assert cal.late_opens(schedule).empty
 
 
+def test_open_at_time_without_trading_days():
+    cal = FakeCalendar()
+    typed = cal.schedule("2014-07-02", "2014-07-02", tz="America/New_York").iloc[:0]
+
+    for empty in (cal.schedule("2018-06-30", "2018-07-01"), typed):
+        with pytest.raises(ValueError, match="not covered by the schedule"):
+            cal.open_at_time(empty, pd.Timestamp("2018-06-30 15:00", tz="UTC"))
+        with pytest.raises(ValueError, match="not covered by the schedule"):
+            cal.is_open_now(empty)
+
+
 def test_open_at_time():
     cal = FakeCalendar()
 
