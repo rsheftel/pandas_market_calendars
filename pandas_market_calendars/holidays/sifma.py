@@ -352,12 +352,26 @@ UKGoodFriday = Holiday("Good Friday", month=1, day=1, offset=[Easter(), Day(-2)]
 UKEasterMonday = Holiday("Easter Monday", month=1, day=1, offset=[Easter(), Day(+1)])
 
 # Observed first Monday in May
-UKMayDay = Holiday(
+# In 2020 it was moved to Friday May 8 for the 75th anniversary of VE Day
+UKMayDayThru2019 = Holiday(
     "May Day",
     month=5,
     day=1,
     offset=DateOffset(weekday=MO(1)),
+    end_date=Timestamp("2019-12-31"),
 )
+
+UKMayDayFrom2021 = Holiday(
+    "May Day",
+    month=5,
+    day=1,
+    offset=DateOffset(weekday=MO(1)),
+    start_date=Timestamp("2021-01-01"),
+)
+
+UKMayDay2020 = [
+    Timestamp("2020-05-08", tz="UTC"),
+]
 
 # Almost always follows US Memorial Day except for
 UKSpringBankAdHoc = [
@@ -366,6 +380,16 @@ UKSpringBankAdHoc = [
 
 UKPlatinumJubilee2022 = [
     Timestamp("2022-06-03", tz="UTC"),
+]
+
+# State Funeral of Queen Elizabeth II
+UKStateFuneral2022 = [
+    Timestamp("2022-09-19", tz="UTC"),
+]
+
+# Coronation of King Charles III
+UKCoronation2023 = [
+    Timestamp("2023-05-08", tz="UTC"),
 ]
 
 # Observed last Monday in August in England, Wales, and Northern Ireland
