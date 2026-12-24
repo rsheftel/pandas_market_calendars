@@ -172,7 +172,14 @@ class CMEEquityExchangeCalendar(MarketCalendar):
 
     @property
     def adhoc_holidays(self) -> list[Any]:
-        return USNationalDaysofMourning
+        # CME kept the overnight session on the days in special_closes_adhoc
+        excluded_dates = {
+            Timestamp("2004-06-11", tz="UTC"),
+            Timestamp("2007-01-02", tz="UTC"),
+            Timestamp("2018-12-05", tz="UTC"),
+            Timestamp("2025-01-09", tz="UTC"),
+        }
+        return [d for d in USNationalDaysofMourning if d not in excluded_dates]
 
     @property
     def special_closes(self) -> list[Any]:
@@ -199,14 +206,30 @@ class CMEEquityExchangeCalendar(MarketCalendar):
                         USLaborDay,
                         USJuneteenthAfter2022,
                         USIndependenceDay,
-                        USIndependenceDayBefore2022PreviousDay,
                         USThanksgivingDay,
-                        USBlackFridayInOrAfter1993,
                         ChristmasEveBefore1993,
+                    ]
+                ),
+            ),
+            (
+                time(12, 15),
+                AbstractHolidayCalendar(
+                    rules=[
+                        USIndependenceDayBefore2022PreviousDay,
+                        USBlackFridayInOrAfter1993,
                         ChristmasEveInOrAfter1993,
                     ]
                 ),
             ),
+        ]
+
+    @property
+    def special_closes_adhoc(self) -> list[Any]:
+        # National Days of Mourning
+        return [
+            (time(8), ["2004-06-11"]),
+            (time(8, 15), ["2007-01-02"]),
+            (time(8, 30), ["2018-12-05", "2025-01-09"]),
         ]
 
 
@@ -479,7 +502,10 @@ class CMEBondExchangeCalendar(MarketCalendar):
 
     @property
     def adhoc_holidays(self) -> list[Any]:
-        return list(chain(USNationalDaysofMourning, BondsGoodFridayClosed))
+        # 2025-01-09 was an early close, see special_closes_adhoc
+        excluded_dates = {Timestamp("2025-01-09", tz="UTC")}
+        mourning_days = [d for d in USNationalDaysofMourning if d not in excluded_dates]
+        return list(chain(mourning_days, BondsGoodFridayClosed))
 
     @property
     def special_closes(self) -> list[Any]:
@@ -491,6 +517,7 @@ class CMEBondExchangeCalendar(MarketCalendar):
                         USMartinLutherKingJrAfter1998,
                         USPresidentsDay,
                         USMemorialDay,
+                        USJuneteenthAfter2022,
                         USIndependenceDay,
                         USLaborDay,
                         USThanksgivingDay,
@@ -511,4 +538,7 @@ class CMEBondExchangeCalendar(MarketCalendar):
 
     @property
     def special_closes_adhoc(self) -> list[Any]:
-        return [(time(10, tzinfo=self.tz), BondsGoodFridayOpen)]
+        return [
+            (time(10, tzinfo=self.tz), BondsGoodFridayOpen),
+            (time(12, 15), ["2025-01-09"]),
+        ]

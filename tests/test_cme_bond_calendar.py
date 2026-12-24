@@ -61,3 +61,20 @@ def test_good_fridays():
     assert schedule.loc[pd.Timestamp("2021-04-02"), "market_close"] == pd.Timestamp(
         "2021-04-02", tz="America/Chicago"
     ).replace(hour=10, minute=00).tz_convert("UTC")
+
+
+def test_juneteenth_early_closes():
+    cme = CMEBondExchangeCalendar()
+    schedule = cme.schedule("2021-01-01", "2026-12-31", tz=cme.tz)
+
+    for date in ["2022-06-20", "2023-06-19", "2026-06-19"]:
+        assert schedule.loc[date].market_close == pd.Timestamp(f"{date} 12:00:00", tz=cme.tz)
+    assert schedule.loc["2021-06-18"].market_close == pd.Timestamp("2021-06-18 16:00:00", tz=cme.tz)
+
+
+def test_national_days_of_mourning():
+    cme = CMEBondExchangeCalendar()
+    schedule = cme.schedule("2018-01-01", "2025-12-31", tz=cme.tz)
+
+    assert "2018-12-05" not in schedule.index
+    assert schedule.loc["2025-01-09"].market_close == pd.Timestamp("2025-01-09 12:15:00", tz=cme.tz)
