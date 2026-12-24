@@ -38,3 +38,25 @@ def test_constitution_day_before_2026():
     # closed until 2007, open on every weekday July 17 from 2008 to 2025
     actual = valid_days[(valid_days.month == 7) & (valid_days.day == 17)].year.tolist()
     assert actual == [2008, 2009, 2012, 2013, 2014, 2015, 2017, 2018, 2019, 2020, 2023, 2024, 2025]
+
+
+def test_late_sessions():
+    # one hour late on the first trading day of the year, with the regular close
+    schedule = xkrx_cal.schedule("2025-12-29", "2026-01-05", tz=xkrx_cal.tz)
+    assert schedule["market_open"].dt.strftime("%Y-%m-%d %H:%M").tolist() == [
+        "2025-12-29 09:00",
+        "2025-12-30 09:00",
+        "2026-01-02 10:00",
+        "2026-01-05 09:00",
+    ]
+    assert (schedule["market_close"].dt.strftime("%H:%M") == "15:30").all()
+
+    # one hour late from open to close on the day of the college entrance exam
+    schedule = xkrx_cal.schedule("2026-11-18", "2026-11-20", tz=xkrx_cal.tz)
+    assert schedule["market_open"].dt.strftime("%H:%M").tolist() == ["09:00", "10:00", "09:00"]
+    assert schedule["market_close"].dt.strftime("%H:%M").tolist() == ["15:30", "16:30", "15:30"]
+
+    # the regular close was 15:00 until 2016-07-29
+    schedule = xkrx_cal.schedule("2015-11-12", "2015-11-12", tz=xkrx_cal.tz)
+    assert schedule["market_open"].dt.strftime("%H:%M").tolist() == ["10:00"]
+    assert schedule["market_close"].dt.strftime("%H:%M").tolist() == ["16:00"]

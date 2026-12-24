@@ -4,6 +4,7 @@ Imported calendars from the exchange_calendars project
 GitHub: https://github.com/gerrymanoim/exchange_calendars
 """
 
+from datetime import time
 from typing import Any
 
 import exchange_calendars
@@ -49,6 +50,12 @@ MIRROR_HOLIDAY_RULES = {
         Holiday("Constitution Day", month=7, day=17, start_date="2026-01-01", observance=next_monday),
     ],
 }
+
+# KRX opens and closes one hour late on the day of the college entrance exam (CSAT) and announces it a few weeks before.
+# exchange_calendars has these days up to 2025:
+# https://view.asiae.co.kr/en/article/2026110510203377880
+MIRROR_SPECIAL_OPENS_ADHOC = {"XKRX": [(time(10), ["2026-11-19"])]}
+MIRROR_SPECIAL_CLOSES_ADHOC = {"XKRX": [(time(16, 30), ["2026-11-19"])]}
 
 
 # XTAE (Tel Aviv Stock Exchange) changed from Sun-Thu to Mon-Fri on Jan 5, 2026
@@ -142,7 +149,11 @@ class TradingCalendar(MarketCalendar):
 
     @property
     def special_opens_adhoc(self) -> list[Any]:
-        return self._ec.special_opens_adhoc
+        return [
+            *self._ec.special_opens_adhoc,
+            *self._special_offset_times("market_open", 0),
+            *MIRROR_SPECIAL_OPENS_ADHOC.get(self.name, []),
+        ]
 
     @property
     def special_closes(self) -> list[Any]:
@@ -150,7 +161,30 @@ class TradingCalendar(MarketCalendar):
 
     @property
     def special_closes_adhoc(self) -> list[Any]:
-        return self._ec.special_closes_adhoc
+        return [
+            *self._ec.special_closes_adhoc,
+            *self._special_offset_times("market_close", 3),
+            *MIRROR_SPECIAL_CLOSES_ADHOC.get(self.name, []),
+        ]
+
+    def _special_offset_times(self, market_time: str, column: int) -> list[Any]:
+        """
+        Special times that exchange_calendars stores as offsets from the regular times. Only XKRX has them: it opens
+        late on the first trading day of the year, and opens and closes late on the day of the college entrance exam.
+
+        :param market_time: market_time reference
+        :param column: position of the market_time's offset in the exchange_calendars tuples
+        :return: List of (time, DatetimeIndex) tuples
+        """
+        offsets = [(row[column], row[-1].holidays()) for row in getattr(self._ec, "special_offsets", [])]
+        offsets += [(row[column], row[-1]) for row in getattr(self._ec, "special_offsets_adhoc", [])]
+
+        special = []
+        for offset, days in offsets:
+            if offset is not None:
+                times = (self.days_at_time(days, market_time) + offset).dt.tz_convert(self.tz).dt.time
+                special += [(time_, group.index) for time_, group in times.groupby(times)]
+        return special
 
     @property
     def weekmask(self) -> str:
