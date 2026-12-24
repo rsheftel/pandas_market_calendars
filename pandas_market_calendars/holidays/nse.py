@@ -1,10 +1,11 @@
 """
-NSE (National Stock Exchange of India) closed days, 1996 through 2026.
+NSE (National Stock Exchange of India) closed days, 1996 through 2027.
 
 Weekday dates with no trading session, sourced from NSE's published holiday
 circulars (https://www.nseindia.com/resources/exchange-communication-holidays)
 and verified against observed market activity, including ad hoc closures.
-Muhurat trading dates are not holidays; see calendars/nse.py.
+Muhurat trading dates are not holidays once their times are announced; see
+calendars/nse.py.
 """
 
 from pandas import Timestamp
@@ -431,4 +432,14 @@ NSEClosedDay = [
     Timestamp("2026-11-10", tz="UTC"),
     Timestamp("2026-11-24", tz="UTC"),
     Timestamp("2026-12-25", tz="UTC"),
+    Timestamp("2027-01-26", tz="UTC"),
+    Timestamp("2027-03-10", tz="UTC"),
+    Timestamp("2027-03-22", tz="UTC"),
+    Timestamp("2027-03-26", tz="UTC"),
+    Timestamp("2027-04-14", tz="UTC"),
+    Timestamp("2027-04-15", tz="UTC"),
+    Timestamp("2027-04-19", tz="UTC"),
+    Timestamp("2027-05-17", tz="UTC"),
+    Timestamp("2027-06-16", tz="UTC"),
+    Timestamp("2027-10-29", tz="UTC"),  # Muhurat day, session times not announced yet
 ]
