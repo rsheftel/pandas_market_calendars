@@ -284,8 +284,7 @@ class XTAEExchangeCalendar(TradingCalendar):
         :param tz: time zone in either string or pytz.timezone
         :return: DatetimeIndex of valid business days
         """
-        start_date = pd.Timestamp(start_date).normalize()
-        end_date = pd.Timestamp(end_date).normalize()
+        start_date, end_date = self.clean_dates(start_date, end_date)
 
         # If entirely before transition, use old weekmask
         if end_date < XTAE_TRANSITION_DATE:
