@@ -13,6 +13,7 @@ Change Log
 - Fixed empty schedules (a range with no valid days, or schedule_from_days on an empty index) returning object-dtype market_open/market_close columns, so they keep the tz-aware datetime dtypes of a non-empty schedule (PR #571)
 - Closed BMF at 18:00 instead of 17:00 on days from November 4, 2019 while New York is on standard time (PR #572)
 - Fixed XKRX showing regular hours on the first trading day of the year and on college entrance exam days, when it opens late (and on exam days also closes late), and added the 2026-11-19 exam day (PR #573)
+- Fixed CME Globex Crypto having a duplicate special close on 2025-07-04, which caused close_time_on("2025-07-04") and cal["market_close", "2025-07-04"] to raise TypeError, while keeping the 12:00 close on 2025-07-04 and 16:00 close on 2026-07-03 (PR #574)
 
 5.7.2 (12/14/2026)
 ~~~~~~~~~~~~~~~~~~
