@@ -1057,6 +1057,34 @@ def test_date_range_end_aligns_to_last_session():
     assert_index_equal(mcal.date_range(schedule, "2h", end="2020-03-09 17:00", periods=2), expected[-2:])
 
 
+def test_date_range_drops_trimmed_session_without_timestamps():
+    cal = mcal.get_calendar("NYSE")
+    schedule = cal.schedule("2023-01-03", "2023-01-04", tz=cal.tz)
+
+    # start and end are between two timestamps of the same session (11:30 and 12:30, or 15:30 and the 16:00 close)
+    for closed in ("left", "right", "both", None):
+        for force_close in (True, False, None):
+            for start, end in (("12:10", "12:20"), ("15:40", "15:50")):
+                result = mcal.date_range(
+                    schedule, "1h", closed, force_close, start=f"2023-01-04 {start}", end=f"2023-01-04 {end}"
+                )
+                assert_index_equal(result, pd.DatetimeIndex([], tz=cal.tz))
+
+    # end is before the end of the last session's first interval. The 09:30 open doesn't close an interval
+    expected = pd.DatetimeIndex(["2023-01-03 14:30", "2023-01-03 15:30", "2023-01-03 16:00"], tz=cal.tz)
+    assert_index_equal(
+        mcal.date_range(schedule, "1h", start="2023-01-03 13:30", end="2023-01-04 10:00"),
+        expected,
+    )
+    assert_index_equal(mcal.date_range(schedule, "1h", end="2023-01-04 10:00", periods=3), expected)
+
+    # it does start one
+    assert_index_equal(
+        mcal.date_range(schedule, "1h", "left", start="2023-01-03 14:30", end="2023-01-04 10:00"),
+        pd.DatetimeIndex(["2023-01-03 14:30", "2023-01-03 15:30", "2023-01-03 16:00", "2023-01-04 09:30"], tz=cal.tz),
+    )
+
+
 @pytest.mark.parametrize("day,last_label", [("2026-11-01", "2026-11-02 00:00"), ("2026-03-08", "2026-03-09 00:00")])
 @pytest.mark.parametrize("session", ["closed", "closed_masked"])
 def test_date_range_closed_ends_at_midnight_on_dst_change_day(day, last_label, session):
