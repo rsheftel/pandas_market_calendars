@@ -14,7 +14,7 @@ class NSEExchangeCalendar(MarketCalendar):
     """
     Exchange calendar for the National Stock Exchange of India (NSE, XNSE).
 
-    Coverage is 1996 through 2026. Holidays and special sessions are curated
+    Coverage is 1996 through 2027. Holidays and special sessions are curated
     from NSE circulars, contemporaneous press coverage of exchange
     announcements, and observed market activity. Outside this range no
     holidays or special sessions are defined and the nearest era's regular
@@ -30,7 +30,8 @@ class NSEExchangeCalendar(MarketCalendar):
     Diwali with times announced fresh each year, modeled as special opens
     and closes. Muhurat sessions falling on weekends (e.g. 2023-11-12)
     cannot currently be represented because sessions are generated from the
-    Mon-Fri weekmask.
+    Mon-Fri weekmask. 2027-10-29 is listed as a holiday until NSE announces
+    its Muhurat times.
 
     The 2021-02-24 telecom failure is modeled as an interruption from
     11:40 AM to 3:45 PM with a special close of 5:00 PM.

@@ -316,3 +316,11 @@ def test_early_closes_change_in_2022_and_2024():
 
     for session, expected_close in expected_closes.items():
         assert schedule.at[pd.Timestamp(session), "market_close"] == expected_close, session
+
+
+def test_july_4_2025_has_one_special_close():
+    cme = CMEGlobexCryptoExchangeCalendar()
+    special = cme.special_dates("market_close", "2022-01-01", "2027-12-31")
+
+    assert not special.index.duplicated().any()
+    assert cme.close_time_on("2025-07-04").replace(tzinfo=None) == dt.time(12)

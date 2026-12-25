@@ -332,3 +332,29 @@ def test_mark_session_open_at_midnight() -> None:
 
     assert_series_equal(right, pd.Series(["closed", "rth", "rth"], index=timestamps, dtype="string"))
     assert_series_equal(left, pd.Series(["rth", "rth", "closed"], index=timestamps, dtype="string"))
+
+
+@pytest.mark.parametrize(
+    ("day", "tz"),
+    [("2024-04-26", "Africa/Cairo"), ("2021-10-29", "Asia/Amman")],
+)
+def test_mark_session_midnight_transition(day: str, tz: str) -> None:
+    # Midnight is skipped in Cairo and repeated in Amman, but the session starts hours later.
+    schedule = FakeCalendar().schedule(day, day, tz=tz)
+    timestamps = pd.date_range(schedule.iloc[0, 0], schedule.iloc[0, 1], periods=3)
+
+    right = mcal.mark_session(schedule, timestamps, closed="right").astype("string")
+    left = mcal.mark_session(schedule, timestamps, closed="left").astype("string")
+
+    assert_series_equal(right, pd.Series(["closed", "rth", "rth"], index=timestamps, dtype="string"))
+    assert_series_equal(left, pd.Series(["rth", "rth", "closed"], index=timestamps, dtype="string"))
+
+
+def test_mark_session_closed_before_trimmed_schedule() -> None:
+    days = pd.date_range("2025-01-01", periods=4)
+    opens = (days + pd.Timedelta("23:45:00")).tz_localize("Pacific/Pago_Pago")
+    schedule = pd.DataFrame({"market_open": opens, "market_close": opens + pd.Timedelta(minutes=5)}, index=days)
+    # Local January 2 is already January 4 in the timestamp's timezone.
+    timestamps = pd.DatetimeIndex(["2025-01-02 23:33"], tz="Pacific/Pago_Pago").tz_convert("Pacific/Kiritimati")
+
+    assert mcal.mark_session(schedule, timestamps).tolist() == ["closed"]

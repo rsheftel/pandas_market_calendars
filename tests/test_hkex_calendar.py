@@ -105,6 +105,25 @@ def test_half_days_close_at_noon():
         assert closes[date] == "16:00"
 
 
+def test_half_days_close_at_1230_before_march_2011():
+    # HKEX news releases: https://www.hkex.com.hk/News/News-Release/2009/0912232news
+    # and https://www.hkex.com.hk/News/News-Release/2011/1101243news
+    hkex = HKEXExchangeCalendar()
+    schedule = hkex.schedule("2009-12-01", "2011-03-04", tz="Asia/Hong_Kong")
+
+    early = hkex.early_closes(schedule)
+    assert early.index.strftime("%Y-%m-%d").tolist() == [
+        "2009-12-24",
+        "2009-12-31",
+        "2010-12-24",
+        "2010-12-31",
+        "2011-02-02",
+    ]
+    assert (early["market_close"].dt.strftime("%H:%M") == "12:30").all()
+    # there is no afternoon session after the close
+    assert (early["break_end"] <= early["market_close"]).all()
+
+
 def test_pre_2012_trading_hours():
     # HKEX news release, 3 Mar 2011: https://www.hkex.com.hk/News/News-Release/2011/110303news
     # until 2011-03-04: 10:00-12:30, 14:30-16:00

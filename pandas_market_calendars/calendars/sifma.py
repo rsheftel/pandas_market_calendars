@@ -43,13 +43,17 @@ from pandas_market_calendars.holidays.sifma import (
     ThursdayBeforeUSIndependenceDay2pmEarlyClose,
     UKBoxingDay,
     UKChristmas,
+    UKCoronation2023,
     UKEasterMonday,
     UKGoodFriday,
-    UKMayDay,
+    UKMayDay2020,
+    UKMayDayFrom2021,
+    UKMayDayThru2019,
     # UK Specific Holidays
     UKNewYearsDay,  # Saturdays observed on Monday
     UKPlatinumJubilee2022,
     UKSpringBankAdHoc,  # Usually follows US Memorial Day but not always
+    UKStateFuneral2022,
     UKSummerBank,
     UKWeekendBoxingDay,
     UKWeekendChristmas,  # Observed Tuesday when Boxing Day is on Monday
@@ -270,7 +274,8 @@ class SIFMAUKExchangeCalendar(MarketCalendar):
                 USPresidentsDay,
                 UKGoodFriday,
                 UKEasterMonday,
-                UKMayDay,
+                UKMayDayThru2019,
+                UKMayDayFrom2021,
                 USMemorialDay,
                 USJuneteenthAfter2022,
                 USIndependenceDay,
@@ -291,8 +296,11 @@ class SIFMAUKExchangeCalendar(MarketCalendar):
     def adhoc_holidays(self) -> list[Any]:
         return list(
             chain(
+                UKMayDay2020,
                 UKSpringBankAdHoc,
                 UKPlatinumJubilee2022,
+                UKStateFuneral2022,
+                UKCoronation2023,
             )
         )
 
@@ -307,18 +315,27 @@ from pandas_market_calendars.holidays.jp import (
     JapanComingOfAgeDay,
     JapanConstitutionMemorialDay,
     JapanCultureDay,
+    JapanEmperorAkahitosBirthday,
     JapanEmperorsBirthday,
     JapanGoldenWeekBonusDay,
     JapanGreeneryDay,
     JapanHealthAndSportsDay2000To2019,
     JapanLaborThanksgivingDay,
     JapanMarineDay,
+    JapanMarineDay2003To2019,
+    JapanMarineDay2020,
+    JapanMarineDay2021,
     JapanMountainDay,
+    JapanMountainDay2016to2019,
+    JapanMountainDay2020,
+    JapanMountainDay2021,
+    JapanMountainDay2021NextDay,
     JapanNationalFoundationDay,
     JapanRespectForTheAgedDay,
     JapanShowaDay,
     JapanSportsDay,
     JapanSportsDay2020,
+    JapanSportsDay2021,
     JapanVernalEquinox,
 )
 
@@ -374,18 +391,27 @@ class SIFMAJPExchangeCalendar(MarketCalendar):
                 USMemorialDay,
                 USJuneteenthAfter2022,
                 USIndependenceDay,
+                JapanMarineDay2003To2019,
+                JapanMarineDay2020,
+                JapanMarineDay2021,
                 JapanMarineDay,
+                JapanMountainDay2016to2019,
+                JapanMountainDay2020,
+                JapanMountainDay2021,
+                JapanMountainDay2021NextDay,
                 JapanMountainDay,
                 USLaborDay,
                 JapanRespectForTheAgedDay,
                 JapanAutumnalEquinox,
                 JapanSportsDay,
                 JapanSportsDay2020,
+                JapanSportsDay2021,
                 JapanHealthAndSportsDay2000To2019,
                 JapanCultureDay,
                 USVeteransDay,
                 JapanLaborThanksgivingDay,
                 USThanksgivingDay,
+                JapanEmperorAkahitosBirthday,
                 Christmas,
             ]
         )
@@ -406,7 +432,15 @@ class SIFMAJPExchangeCalendar(MarketCalendar):
             (
                 time(15),
                 AbstractHolidayCalendar(
-                    rules=[UKEasterMonday, UKMayDay, UKSummerBank, UKWeekendChristmas, UKBoxingDay, UKWeekendBoxingDay]
+                    rules=[
+                        UKEasterMonday,
+                        UKMayDayThru2019,
+                        UKMayDayFrom2021,
+                        UKSummerBank,
+                        UKWeekendChristmas,
+                        UKBoxingDay,
+                        UKWeekendBoxingDay,
+                    ]
                 ),
             )
         ]

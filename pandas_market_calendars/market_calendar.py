@@ -429,6 +429,14 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
         return []
 
     @property
+    def adhoc_sessions(self) -> list[Any]:
+        """
+
+        :return: list of ad-hoc trading sessions outside the weekmask
+        """
+        return []
+
+    @property
     def weekmask(self) -> str:
         return "Mon Tue Wed Thu Fri"
 
@@ -599,7 +607,24 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
         :param tz: time zone in either string or pytz.timezone
         :return: DatetimeIndex of valid business days
         """
-        return pd.date_range(start_date, end_date, freq=self.holidays(), normalize=True, tz=tz)
+        days = pd.date_range(start_date, end_date, freq=self.holidays(), normalize=True, tz=tz)
+        sessions = self.adhoc_sessions
+        if not sessions:
+            return days
+
+        bound_days = pd.date_range(start_date, end_date, freq="D", normalize=True, tz=tz)
+        if bound_days.empty:
+            return days
+
+        adhoc = pd.DatetimeIndex(sessions).normalize()
+        if adhoc.tz is not None:
+            adhoc = adhoc.tz_localize(None)
+        if days.tz is not None:
+            adhoc = adhoc.tz_localize(days.tz, nonexistent="shift_forward", ambiguous=False)
+        adhoc = adhoc[(adhoc >= bound_days[0]) & (adhoc <= bound_days[-1])]
+        if adhoc.empty:
+            return days
+        return days.union(adhoc).sort_values()
 
     def _get_market_times(self, start: str, end: str) -> list[str]:
         mts = self._market_times
@@ -716,6 +741,13 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
         self._special_dates_cache[cache_key] = special
         return special
 
+    @staticmethod
+    def _empty_schedule(market_times: Any, tz: Any) -> pd.DataFrame:
+        # Keep the tz-aware datetime dtypes a non-empty schedule would have, so
+        # downstream helpers (early_closes, late_opens, .dt accessors) work on it.
+        empty = pd.DatetimeIndex([], tz=tz)
+        return pd.DataFrame({name: empty for name in market_times}, index=pd.DatetimeIndex([], freq="C"))
+
     def schedule(
         self,
         start_date: Any,
@@ -767,7 +799,7 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
             market_times = self._market_times
 
         if not _all_days.size:  # If no valid days return an empty DataFrame
-            return pd.DataFrame(columns=market_times, index=pd.DatetimeIndex([], freq="C"))
+            return self._empty_schedule(market_times, tz)
 
         return self.schedule_from_days(_all_days, tz, start, end, force_special_times, market_times, interruptions)
 
@@ -872,7 +904,7 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
             market_times = self._market_times
 
         if not days.size:  # If no days return an empty DataFrame, as schedule() does
-            return pd.DataFrame(columns=market_times, index=pd.DatetimeIndex([], freq="C"))
+            return self._empty_schedule(market_times, tz)
 
         _adj_others = force_special_times is True
         _adj_col = force_special_times is not None
@@ -926,6 +958,7 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
     ) -> pd.DatetimeIndex:
         """
         Returns a Normalized DatetimeIndex from the start-date to End-Date for Time periods of 1D and Higher.
+        Note: builds ranges from ``holidays()`` directly and does not include ``adhoc_sessions``.
 
         PARAMETERS:
 
@@ -976,7 +1009,8 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
     def open_at_time(self, schedule: Any, timestamp: Any, include_close: bool = False, only_rth: bool = False) -> bool:
         """
         Determine if a given timestamp is during an open time for the market. If the timestamp is
-        before the first open time or after the last close time of `schedule`, a ValueError will be raised.
+        before the first open time or after the last close time of `schedule`, or `schedule` has no trading days,
+        a ValueError will be raised.
 
         :param schedule: schedule DataFrame
         :param timestamp: the timestamp to check for. Assumed to be UTC, if it doesn't include tz information.
@@ -1007,7 +1041,7 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
             ix = cols.map(self._oc_market_times.index)
             lowest, highest = cols[ix == ix.min()][0], cols[ix == ix.max()][0]
 
-        if timestamp < schedule[lowest].iat[0] or timestamp > schedule[highest].iat[-1]:
+        if schedule.empty or timestamp < schedule[lowest].iat[0] or timestamp > schedule[highest].iat[-1]:
             raise ValueError("The provided timestamp is not covered by the schedule")
 
         day = schedule[schedule[lowest].le(timestamp)].iloc[-1].dropna().sort_values()

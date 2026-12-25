@@ -47,6 +47,14 @@ def test_tase_trading_week_transition():
     assert_index_equal(actual, expected)
 
 
+def test_tase_valid_days_across_transition_in_any_time_zone():
+    tase = mcal.get_calendar("TASE")
+    expected = tase.valid_days("2025-12-28", "2026-01-12", tz=None)
+
+    for tz in ("Asia/Jerusalem", "America/New_York"):
+        assert_index_equal(tase.valid_days("2025-12-28", "2026-01-12", tz=tz).tz_localize(None), expected)
+
+
 def test_tase_friday_early_close():
     actual = mcal.get_calendar("TASE").schedule("2026-01-05", "2026-01-09")
 
@@ -59,16 +67,77 @@ def test_tase_friday_early_close():
             pd.Timestamp("2026-01-09"),
         ],
         data=[
-            pd.Timestamp("2026-01-05 13:59:00+00:00"),
-            pd.Timestamp("2026-01-06 13:59:00+00:00"),
-            pd.Timestamp("2026-01-07 13:59:00+00:00"),
-            pd.Timestamp("2026-01-08 13:59:00+00:00"),
+            pd.Timestamp("2026-01-05 15:14:00+00:00"),  # 17:14 Asia/Jerusalem
+            pd.Timestamp("2026-01-06 15:14:00+00:00"),
+            pd.Timestamp("2026-01-07 15:14:00+00:00"),
+            pd.Timestamp("2026-01-08 15:14:00+00:00"),
             pd.Timestamp("2026-01-09 11:34:00+00:00"),  # 13:34 Asia/Jerusalem
         ],
         name="market_close",
     )
 
     assert_series_equal(actual["market_close"], expected)
+
+
+def _closing_times(start, end):
+    schedule = mcal.get_calendar("TASE").schedule(start, end, tz="Asia/Jerusalem")
+    return dict(zip(schedule.index.strftime("%Y-%m-%d"), schedule["market_close"].dt.strftime("%H:%M"), strict=True))
+
+
+def test_tase_regular_and_sunday_closes():
+    # the regular close moved from 16:14 to 17:14 on 2013-06-16, but not on Sundays
+    assert _closing_times("2013-06-12", "2013-06-17") == {
+        "2013-06-12": "16:14",
+        "2013-06-13": "16:14",
+        "2013-06-16": "16:14",  # Sun
+        "2013-06-17": "17:14",
+    }
+
+    # the Sunday close moved from 16:14 to 15:39 on 2020-03-08
+    assert _closing_times("2020-03-01", "2020-03-08") == {
+        "2020-03-01": "16:14",  # Sun
+        "2020-03-03": "17:14",
+        "2020-03-04": "17:14",
+        "2020-03-05": "17:14",
+        "2020-03-08": "15:39",  # Sun
+    }
+
+    # last Sunday session
+    assert _closing_times("2026-01-01", "2026-01-05") == {
+        "2026-01-01": "17:14",
+        "2026-01-04": "15:39",  # Sun
+        "2026-01-05": "17:14",
+    }
+
+
+def test_tase_interim_day_closes():
+    # Passover 2022, with an interim Sunday
+    assert _closing_times("2022-04-14", "2022-04-24") == {
+        "2022-04-14": "17:14",
+        "2022-04-17": "14:14",  # Sun
+        "2022-04-18": "14:14",
+        "2022-04-19": "14:14",
+        "2022-04-20": "14:14",
+        "2022-04-24": "15:39",  # Sun
+    }
+
+    # Passover 2026, the interim Friday has the regular Friday close
+    assert _closing_times("2026-03-31", "2026-04-09") == {
+        "2026-03-31": "17:14",
+        "2026-04-03": "13:34",  # Fri
+        "2026-04-06": "14:14",
+        "2026-04-09": "17:14",
+    }
+
+    # Sukkot 2026
+    assert _closing_times("2026-09-24", "2026-10-05") == {
+        "2026-09-24": "17:14",
+        "2026-09-28": "14:14",
+        "2026-09-29": "14:14",
+        "2026-09-30": "14:14",
+        "2026-10-01": "14:14",
+        "2026-10-05": "17:14",
+    }
 
 
 def test_tase_2026_high_holidays():

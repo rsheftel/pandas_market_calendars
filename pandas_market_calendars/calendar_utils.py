@@ -103,19 +103,19 @@ def mark_session(
 
     start = timestamps[0]
     end = timestamps[-1]
-    if start < schedule.iloc[0, 0]:
-        raise ValueError(
-            f"Insufficient Schedule. Needed Start-Time: {start.normalize().tz_localize(None)}. "
-            f"Schedule starts at: {schedule.iloc[0, 0]}"
-        )
+    # The schedule index holds local dates. Midnight may be missing or ambiguous in the timezone.
+    start_date = start.tz_localize(None).normalize()
+    end_date = end.tz_localize(None).normalize()
+    first_open = schedule.iloc[0, 0]
+    if start < first_open:
+        raise ValueError(f"Insufficient Schedule. Needed Start-Time: {start_date}. Schedule starts at: {first_open}")
     if end > schedule.iloc[-1, -1]:
         raise ValueError(
-            f"Insufficient Schedule. Needed End-Time: {end.normalize().tz_localize(None)}. "
-            f"Schedule ends at: {schedule.iloc[-1, -1]}"
+            f"Insufficient Schedule. Needed End-Time: {end_date}. Schedule ends at: {schedule.iloc[-1, -1]}"
         )
 
-    lte_end = schedule.index <= end.normalize().tz_localize(None)
-    gte_start = schedule.index >= start.normalize().tz_localize(None)
+    lte_end = schedule.index <= end_date
+    gte_start = schedule.index >= start_date
 
     # Shift both by 1 to keep an extra row on either end if available. Needed in some edge cases.
     gte_start = np.append(gte_start, True)[1:]  # Shifts gte_start by one to the left.
@@ -131,9 +131,8 @@ def mark_session(
 
     # Append on additional Edge-Case Bins so result doesn't include NaNs
     bins = schedule.to_numpy().flatten()
-    # Pad before midnight of the first day so a market open exactly at midnight keeps its leading 'closed' bin.
-    bins = np.insert(bins, 0, bins[0].normalize() - pd.Timedelta("1D"))
-    # Start from the last boundary so the padding stays after it on a 25-hour day.
+    # Pad before the untrimmed schedule so the first timestamp is covered without localizing midnight.
+    bins = np.insert(bins, 0, first_open - pd.Timedelta("1D"))
     bins = np.append(bins, bins[-1] + pd.Timedelta("1D"))
 
     bins, _ind, _counts = np.unique(bins, return_index=True, return_counts=True)
@@ -484,13 +483,17 @@ def date_range(
     if len(session_list) == 0:
         return pd.DatetimeIndex([], dtype="datetime64[ns, UTC]")
 
+    dtype = schedule[session_list[0][0]].dtype
+    if schedule.empty:
+        # Weekend-only schedules have untyped columns. Empty slices retain their original timezone.
+        return pd.DatetimeIndex([], dtype=dtype if isinstance(dtype, pd.DatetimeTZDtype) else "datetime64[ns, UTC]")
+
     session_times = _reconfigure_schedule(schedule, session_list, mask)
     # Trim off all 0 length sessions
     session_times = session_times[session_times.start.ne(session_times.end)]
     _error_check_sessions(session_times, frequency, closed, force_close)
 
     tz = schedule[session_list[0][0]].dt.tz  # copy tz info from schedule
-    dtype = schedule[session_list[0][0]].dtype  # copy dtype info from schedule
     start, end, periods = _standardize_times(schedule, start, end, periods, tz)
 
     time_series = _calc_time_series(session_times, frequency, closed, force_close, start, end, periods)
@@ -622,6 +625,18 @@ def _standardize_times(
     return start, end, periods
 
 
+def _local_midnight(days: pd.Series, tz: Any) -> pd.Series:
+    # Pick the first occurrence of a repeated midnight.
+    midnight = days.dt.tz_localize(tz, ambiguous=True, nonexistent="NaT")
+    if midnight.hasnans:
+        # When the clock skips midnight, advance from the last second before the jump.
+        # Pandas shift_forward can round to the next hour even for a 15-minute change.
+        second = pd.Timedelta(seconds=1)
+        before = (days[midnight.isna()] - second).dt.tz_localize(tz, ambiguous=False)
+        midnight = midnight.fillna(before + second)
+    return midnight
+
+
 def _reconfigure_schedule(schedule: pd.DataFrame, session_list: list[SessionPair], mask_close: bool) -> pd.DataFrame:
     "Reconfigure a schedule into a sorted dataframe of [start, end] times for each session"
 
@@ -650,8 +665,13 @@ def _reconfigure_schedule(schedule: pd.DataFrame, session_list: list[SessionPair
         tmp.iloc[-1, 1] = tmp.iloc[-1, 0].normalize() + pd.DateOffset(days=1)
 
         if mask_close:
-            # Do some additional work to split 'closed' sessions that span weekends/holidays
-            sessions_to_split = tmp["end"] - tmp["start"] > pd.Timedelta("1D")
+            # Split only when there is a gap between local day boundaries.
+            start_day = tmp["start"].dt.tz_localize(None).dt.normalize()
+            end_day = tmp["end"].dt.tz_localize(None).dt.normalize()
+            tz = tmp["start"].dt.tz
+            stop = _local_midnight(start_day + pd.Timedelta("1D"), tz)
+            resume = _local_midnight(end_day, tz)
+            sessions_to_split = stop < resume
 
             split_strt = tmp[sessions_to_split]["start"]
             split_end = tmp[sessions_to_split]["end"]
@@ -660,14 +680,14 @@ def _reconfigure_schedule(schedule: pd.DataFrame, session_list: list[SessionPair
                 pd.DataFrame(  # From start of the long close to Midnight
                     {
                         "start": split_strt,
-                        "end": split_strt.dt.normalize() + pd.DateOffset(days=1),
+                        "end": stop[sessions_to_split],
                     }
                 ).set_index("start", drop=False)
             )
             sessions.append(
                 pd.DataFrame(  # From Midnight to the end of the long close
                     {
-                        "start": split_end.dt.normalize(),
+                        "start": resume[sessions_to_split],
                         "end": split_end,
                     }
                 ).set_index("start", drop=False)
@@ -815,6 +835,11 @@ def _calc_time_series(
         session_start = session_times.loc[session_times.index[-1], "start"]
         end_aligned = session_start + (floor((end - session_start) / timestep) * timestep)
         session_times.loc[session_times.index[-1], "end"] = end_aligned
+        # Drop the last session if none of its timestamps are left. The index still holds the untrimmed session starts.
+        if end_aligned < session_start or (closed == "right" and end_aligned == session_times.index[-1]):
+            session_times = session_times.iloc[:-1]
+            if len(session_times) == 0:
+                return pd.Series([])
 
     num_bars = _num_bars_ltf(session_times, timestep, closed)
 
@@ -1192,7 +1217,18 @@ def _cal_WMQY_range(
                 if "W-" in freq and _dr_end == normalized_end:
                     _dr_end = _dr_end + pd.Timedelta("1D")
 
-    _range = pd.date_range(_dr_start, _dr_end, periods, freq).to_series().apply(roll_func)
+    def _rolled_unique(count: int | None) -> pd.Series:
+        # A period without any open day rolls onto the neighbouring period's day, so keep each day once
+        return pd.date_range(_dr_start, _dr_end, count, freq).to_series().apply(roll_func).drop_duplicates()
+
+    _range = _rolled_unique(periods)
+    if periods is not None:
+        # Collapsed periods leave fewer than `periods` days, so request more until the count is met
+        requested = periods
+        while len(_range) < periods and requested < 4 * periods + 52:
+            requested += periods - len(_range)
+            _range = _rolled_unique(requested)
+        _range = _range.iloc[:periods] if start is not None else _range.iloc[-periods:]
 
     # Ensure that Rolled Timestamps are in the desired range When given both Start and End
     if start is not None and end is not None:

@@ -23,6 +23,28 @@ def test_xtae_schedule():
     assert_index_equal(actual, expected)
 
 
+def test_xtae_interim_days_have_one_close():
+    xtae = mcal.get_calendar("XTAE")
+    closes = {
+        "2020-04-12": "14:15",  # Sunday in Passover
+        "2020-04-13": "14:15",
+        "2020-04-19": "15:40",  # Sunday after Passover
+        "2020-10-04": "14:15",  # Sunday in Sukkot
+        "2026-04-03": "13:50",  # Friday in Passover
+        "2026-04-06": "14:15",
+        "2026-04-10": "13:50",  # Friday after Passover
+    }
+
+    assert xtae.special_dates("market_close", "2020-01-01", "2026-12-20").index.is_unique
+
+    schedule = xtae.schedule("2020-01-01", "2026-12-20", tz=xtae.tz)["market_close"]
+    for day, close in closes.items():
+        assert schedule[day].strftime("%H:%M") == close
+        # the close must not depend on the requested range
+        assert xtae.schedule(day, day, tz=xtae.tz)["market_close"].iloc[0].strftime("%H:%M") == close
+        assert xtae.close_time_on(day).strftime("%H:%M") == close
+
+
 def test_xtae_sunday_close():
     actual = mcal.get_calendar("XTAE").schedule("2012-07-01", "2012-07-10")
 
@@ -51,3 +73,12 @@ def test_xtae_sunday_close():
     )
 
     assert_series_equal(actual["market_close"], expected)
+
+
+def test_xtae_valid_days_accepts_tz_aware_dates():
+    xtae = mcal.get_calendar("XTAE")
+
+    # before, across and after the change to a Monday-Friday trading week on 2026-01-05
+    for start, end in (("2025-12-01", "2025-12-12"), ("2025-12-28", "2026-01-12"), ("2026-02-01", "2026-02-13")):
+        actual = xtae.valid_days(pd.Timestamp(start, tz=xtae.tz), pd.Timestamp(end, tz=xtae.tz), tz=xtae.tz)
+        assert_index_equal(actual.tz_localize(None), xtae.valid_days(start, end, tz=None))

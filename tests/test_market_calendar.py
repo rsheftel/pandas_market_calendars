@@ -1212,10 +1212,38 @@ def test_early_closes():
     assert cal.early_closes(schedule).empty
 
 
+def test_empty_schedule_keeps_datetime_dtypes():
+    cal = get_calendar("NYSE")
+
+    # A weekend-only range has no valid days; the empty schedule must still
+    # carry tz-aware datetime columns like a non-empty one.
+    schedule = cal.schedule("2024-01-06", "2024-01-07")
+    assert schedule.empty
+    for column in ("market_open", "market_close"):
+        assert isinstance(schedule[column].dtype, pd.DatetimeTZDtype)
+
+    assert cal.early_closes(schedule).empty
+    assert cal.late_opens(schedule).empty
+
+    schedule = cal.schedule("2024-01-06", "2024-01-07", tz="America/New_York")
+    assert str(schedule["market_open"].dtype.tz) == "America/New_York"
+
+
 def test_late_opens():
     cal = FakeCalendar()
     schedule = cal.schedule("1902-03-01", "1902-03-06")
     assert cal.late_opens(schedule).empty
+
+
+def test_open_at_time_without_trading_days():
+    cal = FakeCalendar()
+    typed = cal.schedule("2014-07-02", "2014-07-02", tz="America/New_York").iloc[:0]
+
+    for empty in (cal.schedule("2018-06-30", "2018-07-01"), typed):
+        with pytest.raises(ValueError, match="not covered by the schedule"):
+            cal.open_at_time(empty, pd.Timestamp("2018-06-30 15:00", tz="UTC"))
+        with pytest.raises(ValueError, match="not covered by the schedule"):
+            cal.is_open_now(empty)
 
 
 def test_open_at_time():
@@ -1605,6 +1633,71 @@ def test_ec_schedule_property_close_times():
     assert local_close["2025-03-03"] == "16:00"
     assert local_close["2025-11-03"] == "17:00"
     assert local_close["2025-12-24"] == "12:30"
+
+
+def test_adhoc_sessions():
+    class AdhocSessionCalendar(MarketCalendar):
+        regular_market_times = {
+            "market_open": ((None, time(9, 15)),),
+            "market_close": ((None, time(15, 30)),),
+        }
+
+        @property
+        def name(self):
+            return "ADHOC_TEST"
+
+        @property
+        def tz(self):
+            return ZoneInfo("Asia/Calcutta")
+
+        @property
+        def adhoc_sessions(self):
+            return ["2023-11-12", "2024-01-20", "2024-03-02"]
+
+        @property
+        def special_opens_adhoc(self):
+            return [(time(18, 15), ["2023-11-12"])]
+
+        @property
+        def special_closes_adhoc(self):
+            return [(time(19, 15), ["2023-11-12"])]
+
+    assert FakeCalendar().adhoc_sessions == []
+
+    cal = AdhocSessionCalendar()
+    days = cal.valid_days("2023-11-10", "2023-11-14")
+    expected = pd.DatetimeIndex(["2023-11-10", "2023-11-12", "2023-11-13", "2023-11-14"], tz="UTC")
+    assert_index_equal(days, expected)
+
+    # Filtered strictly to requested bounds and localized to requested tz
+    local_days = cal.valid_days("2024-01-19", "2024-01-22", tz="Asia/Calcutta")
+    assert pd.Timestamp("2024-01-20", tz="Asia/Calcutta") in local_days
+    assert pd.Timestamp("2023-11-12", tz="Asia/Calcutta") not in local_days
+    assert pd.Timestamp("2024-03-02", tz="Asia/Calcutta") not in local_days
+
+    naive_days = cal.valid_days("2023-11-10", "2023-11-13", tz=None)
+    assert naive_days.tz is None
+    assert pd.Timestamp("2023-11-12") in naive_days
+
+    # Inverted bounds and ranges containing no ad-hoc sessions return base valid_days unchanged
+    assert cal.valid_days("2023-11-14", "2023-11-10").empty
+    no_adhoc_days = cal.valid_days("2023-11-15", "2023-11-17")
+    assert_index_equal(no_adhoc_days, pd.DatetimeIndex(["2023-11-15", "2023-11-16", "2023-11-17"], tz="UTC"))
+
+    # Tz-aware ad-hoc timestamps are normalized safely
+    class TzAwareAdhocCalendar(AdhocSessionCalendar):
+        @property
+        def adhoc_sessions(self):
+            return [pd.Timestamp("2023-11-12", tz="UTC")]
+
+    tz_aware_days = TzAwareAdhocCalendar().valid_days("2023-11-11", "2023-11-13")
+    assert pd.Timestamp("2023-11-12", tz="UTC") in tz_aware_days
+
+    sched = cal.schedule("2023-11-10", "2023-11-13", tz="Asia/Calcutta")
+    assert pd.Timestamp("2023-11-12") in sched.index
+    assert sched.loc["2023-11-12", "market_open"] == pd.Timestamp("2023-11-12 18:15", tz="Asia/Calcutta")
+    assert sched.loc["2023-11-12", "market_close"] == pd.Timestamp("2023-11-12 19:15", tz="Asia/Calcutta")
+    assert sched.loc["2023-11-13", "market_open"] == pd.Timestamp("2023-11-13 09:15", tz="Asia/Calcutta")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,30 @@
 Change Log
 ==========
 
+5.7.3 (12/25/2026)
+~~~~~~~~~~~~~~~~~~
+- Fixed week, month, quarter and year date_range_htf returning the same day twice when a whole period is closed, such as Golden Week on XTKS, and keeping `periods` counted in distinct days (PR #563)
+- Closed ICE early at 13:00 on Juneteenth from 2022, matching ICE's stock index and mortgage index futures (PR #564)
+- Fixed date_range raising AttributeError or IndexError on schedules with no trading days, such as a weekend-only range, by returning an empty DatetimeIndex (PR #565)
+- Closed SIFMA JP on Marine Day, Mountain Day, Sports Day and the Emperor's Birthday before 2022, including the 2020 and 2021 Olympic moves, matching the JPX rules (PR #566)
+- Fixed date_range with session="closed_masked" to mask only gaps between local day boundaries, excluding skipped dates and avoiding grid resets across adjacent dates when intervals exceed 24 hours (PR #567)
+- Fixed mark_session raising on valid timestamps when local midnight was skipped or repeated, such as in Cairo or Amman (PR #568)
+- Closed XKRX on Constitution Day (July 17) from 2026, moved to the following Monday when it falls on a weekend (PR #569)
+- Fixed empty schedules (a range with no valid days, or schedule_from_days on an empty index) returning object-dtype market_open/market_close columns, so they keep the tz-aware datetime dtypes of a non-empty schedule (PR #571)
+- Closed BMF at 18:00 instead of 17:00 on days from November 4, 2019 while New York is on standard time (PR #572)
+- Fixed XKRX showing regular hours on the first trading day of the year and on college entrance exam days, when it opens late (and on exam days also closes late), and added the 2026-11-19 exam day (PR #573)
+- Fixed CME Globex Crypto having a duplicate special close on 2025-07-04, which caused close_time_on("2025-07-04") and cal["market_close", "2025-07-04"] to raise TypeError, while keeping the 12:00 close on 2025-07-04 and 16:00 close on 2026-07-03 (PR #574)
+- Closed SIFMA UK on the one-off UK bank holidays of 2020-05-08 (VE Day, moved from May 4, which is now open), 2022-09-19 (state funeral of Queen Elizabeth II) and 2023-05-08 (coronation of King Charles III) (PR #575)
+- Fixed TASE closing at 15:59 instead of 17:14 Monday to Thursday, with the earlier Sunday, pre-2013 and pre-2020 closes and 14:14 closes on the interim days of Passover and Sukkot from 2019 to 2027 (PR #581)
+- Added the 2027 NSE and BSE holidays from the exchange circulars of 2026-12-22; the Diwali Muhurat day (2027-10-29) is closed on NSE until its session times are announced (PR #579)
+- Closed HKEX at 12:30 on the half days before March 2011: Christmas Eve and New Year's Eve in 2009 and 2010, and Lunar New Year's Eve 2011 (PR #582)
+- Fixed valid_days raising TypeError on NYSE, TASE and XTAE (and calendars inheriting from them) when a range crosses a change in the trading week with a time zone other than UTC, or for XTAE when the dates have a time zone (PR #576)
+- Fixed date_range raising "negative dimensions are not allowed" or returning a timestamp before start or after end when start and end fall between the timestamps of the same session, by dropping a session that trimming leaves without timestamps (PR #577)
+- Fixed open_at_time and is_open_now raising IndexError instead of ValueError for schedules with no trading days, such as a weekend-only range (PR #578)
+- Fixed XTAE having two closes on interim days of Passover and Sukkot that are also Sundays or, from 2026, Fridays, so close_time_on raised TypeError and the schedule close depended on the requested range; these days now use the earlier close (PR #583)
+- Closed BSE on Diwali Laxmi Pujan in 2014, 2015, 2017 and 2018 (2014-10-23, 2015-11-11, 2017-10-19 and 2018-11-07), when only the evening Muhurat session was held (PR #580)
+- Added an adhoc_sessions property to MarketCalendar, empty by default, whose dates valid_days includes even when they fall outside the weekmask, such as weekend special sessions (PR #552)
+
 5.7.2 (12/14/2026)
 ~~~~~~~~~~~~~~~~~~
 - Closed TASE on 2021-03-23 (Knesset election), 2022-05-04 (Memorial Day) and 2024-02-27 (municipal elections), and opened it on 2023-03-08, 2023-10-31 and 2024-03-25 (PR #553)

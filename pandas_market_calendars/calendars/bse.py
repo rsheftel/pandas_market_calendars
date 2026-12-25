@@ -242,6 +242,7 @@ BSEClosedDay = [
     Timestamp("2014-10-03", tz="UTC"),
     Timestamp("2014-10-06", tz="UTC"),
     Timestamp("2014-10-15", tz="UTC"),
+    Timestamp("2014-10-23", tz="UTC"),  # Thu, Diwali/Laxmi Puja. muhurat trading day
     Timestamp("2014-10-24", tz="UTC"),
     Timestamp("2014-11-04", tz="UTC"),
     Timestamp("2014-11-06", tz="UTC"),
@@ -257,6 +258,7 @@ BSEClosedDay = [
     Timestamp("2015-09-25", tz="UTC"),
     Timestamp("2015-10-02", tz="UTC"),
     Timestamp("2015-10-22", tz="UTC"),
+    Timestamp("2015-11-11", tz="UTC"),  # Wed, Diwali/Laxmi Puja. muhurat trading day
     Timestamp("2015-11-12", tz="UTC"),
     Timestamp("2015-11-25", tz="UTC"),
     Timestamp("2015-12-25", tz="UTC"),
@@ -285,6 +287,7 @@ BSEClosedDay = [
     Timestamp("2017-08-15", tz="UTC"),
     Timestamp("2017-08-25", tz="UTC"),
     Timestamp("2017-10-02", tz="UTC"),
+    Timestamp("2017-10-19", tz="UTC"),  # Thu, Diwali/Laxmi Puja. muhurat trading day
     Timestamp("2017-10-20", tz="UTC"),
     Timestamp("2017-12-25", tz="UTC"),
     Timestamp("2018-01-26", tz="UTC"),
@@ -299,6 +302,7 @@ BSEClosedDay = [
     Timestamp("2018-09-20", tz="UTC"),
     Timestamp("2018-10-02", tz="UTC"),
     Timestamp("2018-10-18", tz="UTC"),
+    Timestamp("2018-11-07", tz="UTC"),  # Wed, Diwali/Laxmi Puja. muhurat trading day
     Timestamp("2018-11-08", tz="UTC"),
     Timestamp("2018-11-23", tz="UTC"),
     Timestamp("2018-12-25", tz="UTC"),
@@ -425,6 +429,16 @@ BSEClosedDay = [
     Timestamp("2026-11-10", tz="UTC"),  # Tue, Diwali-Balipratipada
     Timestamp("2026-11-24", tz="UTC"),  # Tue, Prakash Gurpurb Sri Guru Nanak Dev
     Timestamp("2026-12-25", tz="UTC"),  # Fri, Christmas
+    Timestamp("2027-01-26", tz="UTC"),  # Tue, Republic Day
+    Timestamp("2027-03-10", tz="UTC"),  # Wed, Id-Ul-Fitr (Ramadan Eid)
+    Timestamp("2027-03-22", tz="UTC"),  # Mon, Holi
+    Timestamp("2027-03-26", tz="UTC"),  # Fri, Good Friday
+    Timestamp("2027-04-14", tz="UTC"),  # Wed, Dr. Baba Saheb Ambedkar Jayanti
+    Timestamp("2027-04-15", tz="UTC"),  # Thu, Shri Ram Navami
+    Timestamp("2027-04-19", tz="UTC"),  # Mon, Shri Mahavir Jayanti
+    Timestamp("2027-05-17", tz="UTC"),  # Mon, Bakri Id
+    Timestamp("2027-06-16", tz="UTC"),  # Wed, Muharram
+    Timestamp("2027-10-29", tz="UTC"),  # Fri, Diwali Laxmi Pujan
 ]
 
 
@@ -435,7 +449,7 @@ class BSEExchangeCalendar(MarketCalendar):
     Close Time: 3:30 PM, Asia/Calcutta
 
     Due to the complexity around the BSE holidays, we are hardcoding a list
-    of holidays back to 1997, and forward through 2026.  There are no known
+    of holidays back to 1997, and forward through 2027.  There are no known
     early closes or late opens.
     """
 

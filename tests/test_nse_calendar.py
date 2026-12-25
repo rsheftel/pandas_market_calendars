@@ -22,11 +22,11 @@ def test_aliases():
 def test_holidays():
     nse_calendar = NSEExchangeCalendar()
 
-    assert len(NSEClosedDay) == 420
-    assert len(set(NSEClosedDay)) == 420
+    assert len(NSEClosedDay) == 430
+    assert len(set(NSEClosedDay)) == 430
     assert (pd.DatetimeIndex(NSEClosedDay).day_of_week < 5).all()
 
-    trading_days = nse_calendar.valid_days(pd.Timestamp("1996-01-01"), pd.Timestamp("2026-12-31"))
+    trading_days = nse_calendar.valid_days(pd.Timestamp("1996-01-01"), pd.Timestamp("2027-12-31"))
     for session_label in NSEClosedDay:
         assert session_label not in trading_days
 

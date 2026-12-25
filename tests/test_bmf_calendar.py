@@ -68,3 +68,32 @@ def test_2014_world_cup_opening_day():
 
     sessions = cal.valid_days("2014-06-10", "2014-06-13")
     assert [d.strftime("%Y-%m-%d") for d in sessions] == ["2014-06-10", "2014-06-11", "2014-06-13"]
+
+
+def test_close_follows_new_york_daylight_saving_time():
+    # last day with the old hours and first day with the new ones, each time
+    schedule = BMFExchangeCalendar().schedule("2019-10-01", "2026-12-22", tz="America/Sao_Paulo")
+    closes = schedule["market_close"].dt.strftime("%H:%M")
+    changes = closes[closes != closes.shift()]
+
+    assert {day.strftime("%Y-%m-%d"): close for day, close in changes.items()} == {
+        "2019-10-01": "17:00",
+        "2019-11-04": "18:00",
+        "2020-03-09": "17:00",
+        "2020-11-03": "18:00",
+        "2021-03-15": "17:00",
+        "2021-11-08": "18:00",
+        "2022-03-14": "17:00",
+        "2022-11-07": "18:00",
+        "2023-03-13": "17:00",
+        "2023-11-06": "18:00",
+        "2024-03-11": "17:00",
+        "2024-11-04": "18:00",
+        "2025-03-10": "17:00",
+        "2025-11-03": "18:00",
+        "2026-03-09": "17:00",
+        "2026-11-03": "18:00",
+    }
+
+    # a later close is not an early close
+    assert BMFExchangeCalendar().early_closes(schedule).empty

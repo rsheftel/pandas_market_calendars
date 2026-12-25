@@ -228,6 +228,34 @@ Christmas = Holiday(
 # Half days: no afternoon session on the eves of Christmas, New Year and
 # Lunar New Year when they fall on a weekday (morning session ends at 12:00
 # since 2011-03-07).
+# Until 2011-03-04 the morning session ended at 12:30.
+# https://www.hkex.com.hk/News/News-Release/2009/0912232news
+# https://www.hkex.com.hk/News/News-Release/2011/1101243news
+ChristmasEveBefore2011 = Holiday(
+    name="Christmas Eve",
+    month=12,
+    day=24,
+    days_of_week=(0, 1, 2, 3, 4),
+    start_date=Timestamp("2009-12-01"),
+    end_date=Timestamp("2011-03-06"),
+)
+
+NewYearsEveBefore2011 = Holiday(
+    name="New Year's Eve",
+    month=12,
+    day=31,
+    days_of_week=(0, 1, 2, 3, 4),
+    start_date=Timestamp("2009-12-01"),
+    end_date=Timestamp("2011-03-06"),
+)
+
+LunarNewYearsEve2011 = Holiday(
+    name="Lunar New Year's Eve",
+    year=2011,
+    month=2,
+    day=2,
+)
+
 ChristmasEve = Holiday(
     name="Christmas Eve",
     month=12,
@@ -471,4 +499,10 @@ class HKEXExchangeCalendar(MarketCalendar):
 
     @property
     def special_closes(self) -> list[Any]:
-        return [(time(12), AbstractHolidayCalendar(rules=[ChristmasEve, NewYearsEve, LunarNewYearsEve]))]
+        return [
+            (
+                time(12, 30),
+                AbstractHolidayCalendar(rules=[ChristmasEveBefore2011, NewYearsEveBefore2011, LunarNewYearsEve2011]),
+            ),
+            (time(12), AbstractHolidayCalendar(rules=[ChristmasEve, NewYearsEve, LunarNewYearsEve])),
+        ]

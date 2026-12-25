@@ -4,10 +4,12 @@ Imported calendars from the exchange_calendars project
 GitHub: https://github.com/gerrymanoim/exchange_calendars
 """
 
+from datetime import time
 from typing import Any
 
 import exchange_calendars
 import pandas as pd
+from pandas.tseries.holiday import Holiday, next_monday
 from pandas.tseries.offsets import CustomBusinessDay
 
 from pandas_market_calendars.market_calendar import HolidayCalendar, MarketCalendar
@@ -37,6 +39,23 @@ MIRROR_ADHOC_HOLIDAYS = {
         pd.Timestamp("1996-09-23"),  # Autumnal Equinox Day
     ],
 }
+
+# Constitution Day is a Korean public holiday again from 2026, and exchange_calendars does not have it yet. When July 17
+# is a Saturday or Sunday, the first day after it that is not a holiday is a substitute holiday. No other Korean public
+# holiday falls in July, so that is the Monday. Presidential Decree No. 36290, articles 2 and 3, and the KRX schedule:
+# https://www.law.go.kr/lsInfoP.do?lsiSeq=285779&viewCls=lsRvsDocInfoR
+# https://global.krx.co.kr/contents/GLB/05/0501/0501110000/GLB0501110000.jsp
+MIRROR_HOLIDAY_RULES = {
+    "XKRX": [
+        Holiday("Constitution Day", month=7, day=17, start_date="2026-01-01", observance=next_monday),
+    ],
+}
+
+# KRX opens and closes one hour late on the day of the college entrance exam (CSAT) and announces it a few weeks before.
+# exchange_calendars has these days up to 2025:
+# https://view.asiae.co.kr/en/article/2026110510203377880
+MIRROR_SPECIAL_OPENS_ADHOC = {"XKRX": [(time(10), ["2026-11-19"])]}
+MIRROR_SPECIAL_CLOSES_ADHOC = {"XKRX": [(time(16, 30), ["2026-11-19"])]}
 
 
 # XTAE (Tel Aviv Stock Exchange) changed from Sun-Thu to Mon-Fri on Jan 5, 2026
@@ -111,9 +130,10 @@ class TradingCalendar(MarketCalendar):
     def regular_holidays(self) -> Any:
         regular_holidays = self._ec.regular_holidays
         start_date = MIRROR_HOLIDAY_START_DATES.get(self.name)
-        if start_date is None or regular_holidays is None or not hasattr(regular_holidays, "rules"):
+        extra = MIRROR_HOLIDAY_RULES.get(self.name, [])
+        if (start_date is None and not extra) or regular_holidays is None or not hasattr(regular_holidays, "rules"):
             return regular_holidays
-        return HolidayCalendar(rules=regular_holidays.rules, start_date=start_date)
+        return HolidayCalendar(rules=[*regular_holidays.rules, *extra], start_date=start_date)
 
     @property
     def adhoc_holidays(self) -> list[Any]:
@@ -129,7 +149,11 @@ class TradingCalendar(MarketCalendar):
 
     @property
     def special_opens_adhoc(self) -> list[Any]:
-        return self._ec.special_opens_adhoc
+        return [
+            *self._ec.special_opens_adhoc,
+            *self._special_offset_times("market_open", 0),
+            *MIRROR_SPECIAL_OPENS_ADHOC.get(self.name, []),
+        ]
 
     @property
     def special_closes(self) -> list[Any]:
@@ -137,7 +161,30 @@ class TradingCalendar(MarketCalendar):
 
     @property
     def special_closes_adhoc(self) -> list[Any]:
-        return self._ec.special_closes_adhoc
+        return [
+            *self._ec.special_closes_adhoc,
+            *self._special_offset_times("market_close", 3),
+            *MIRROR_SPECIAL_CLOSES_ADHOC.get(self.name, []),
+        ]
+
+    def _special_offset_times(self, market_time: str, column: int) -> list[Any]:
+        """
+        Special times that exchange_calendars stores as offsets from the regular times. Only XKRX has them: it opens
+        late on the first trading day of the year, and opens and closes late on the day of the college entrance exam.
+
+        :param market_time: market_time reference
+        :param column: position of the market_time's offset in the exchange_calendars tuples
+        :return: List of (time, DatetimeIndex) tuples
+        """
+        offsets = [(row[column], row[-1].holidays()) for row in getattr(self._ec, "special_offsets", [])]
+        offsets += [(row[column], row[-1]) for row in getattr(self._ec, "special_offsets_adhoc", [])]
+
+        special = []
+        for offset, days in offsets:
+            if offset is not None:
+                times = (self.days_at_time(days, market_time) + offset).dt.tz_convert(self.tz).dt.time
+                special += [(time_, group.index) for time_, group in times.groupby(times)]
+        return special
 
     @property
     def weekmask(self) -> str:
@@ -225,6 +272,18 @@ class XTAEExchangeCalendar(TradingCalendar):
             weekmask=weekmask,
         )
 
+    def _special_dates(self, calendars: Any, ad_hoc_dates: Any, start: Any, end: Any) -> pd.Series:
+        """
+        Keep only the earliest close of each day.
+
+        The interim days of Passover and Sukkot close at 14:15. When one is a Sunday (15:40) or, from 2026, a Friday
+        (13:50), exchange_calendars gives both closes for that day.
+
+        See: https://www.tase.co.il/en/content/knowledge_center/trading_vacation_schedule
+        """
+        dates = super()._special_dates(calendars, ad_hoc_dates, start, end).sort_values()
+        return dates[~dates.index.duplicated()]
+
     def valid_days(self, start_date: Any, end_date: Any, tz: Any = "UTC") -> pd.DatetimeIndex:
         """
         Get a DatetimeIndex of valid open business days, handling the XTAE weekmask transition.
@@ -237,8 +296,7 @@ class XTAEExchangeCalendar(TradingCalendar):
         :param tz: time zone in either string or pytz.timezone
         :return: DatetimeIndex of valid business days
         """
-        start_date = pd.Timestamp(start_date).normalize()
-        end_date = pd.Timestamp(end_date).normalize()
+        start_date, end_date = self.clean_dates(start_date, end_date)
 
         # If entirely before transition, use old weekmask
         if end_date < XTAE_TRANSITION_DATE:

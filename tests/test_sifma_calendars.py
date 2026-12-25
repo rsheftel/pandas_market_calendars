@@ -501,6 +501,7 @@ def test_uk_2023():
         pd.Timestamp("2023-04-07", tz="UTC"),  # Good Friday
         pd.Timestamp("2023-04-10", tz="UTC"),  # Easter Monday
         pd.Timestamp("2023-05-01", tz="UTC"),  # May Day
+        pd.Timestamp("2023-05-08", tz="UTC"),  # Coronation of King Charles III
         pd.Timestamp("2023-05-29", tz="UTC"),  # Memorial Day + Spring Bank Holiday
         pd.Timestamp("2023-06-19", tz="UTC"),  # Juneteenth
         pd.Timestamp("2023-07-04", tz="UTC"),  # US Independence Day
@@ -532,6 +533,7 @@ def test_uk_2022():
         pd.Timestamp("2022-07-04", tz="UTC"),  # US Independence Day
         pd.Timestamp("2022-08-29", tz="UTC"),  # UK Summer Bank Holiday
         pd.Timestamp("2022-09-05", tz="UTC"),  # US Labor Day
+        pd.Timestamp("2022-09-19", tz="UTC"),  # State Funeral of Queen Elizabeth II
         pd.Timestamp("2022-10-10", tz="UTC"),  # US Columbus Day
         pd.Timestamp("2022-11-11", tz="UTC"),  # US Vetrans Day
         pd.Timestamp("2022-11-24", tz="UTC"),  # US Thanksgiving
@@ -562,6 +564,30 @@ def test_uk_2021():
         pd.Timestamp("2021-12-24", tz="UTC"),  # Friday Christmas Eve
         pd.Timestamp("2021-12-27", tz="UTC"),  # Christmas
         pd.Timestamp("2021-12-28", tz="UTC"),  # Boxing Day
+    ]
+    _test_holidays(sifma_uk, holidays, start, end)
+    _test_no_special_opens_closes(sifma_uk, start, end)
+
+
+def test_uk_2020():
+    start = "2020-01-01"
+    end = "2020-12-31"
+    holidays = [
+        pd.Timestamp("2020-01-01", tz="UTC"),  # New Year's Day
+        pd.Timestamp("2020-01-20", tz="UTC"),  # MLK
+        pd.Timestamp("2020-02-17", tz="UTC"),  # US Presidents Day
+        pd.Timestamp("2020-04-10", tz="UTC"),  # Good Friday
+        pd.Timestamp("2020-04-13", tz="UTC"),  # Easter Monday
+        pd.Timestamp("2020-05-08", tz="UTC"),  # May Day, moved from May 4 for VE Day
+        pd.Timestamp("2020-05-25", tz="UTC"),  # Memorial Day + Spring Bank Holiday
+        pd.Timestamp("2020-07-03", tz="UTC"),  # US Independence Day
+        pd.Timestamp("2020-08-31", tz="UTC"),  # UK Summer Bank Holiday
+        pd.Timestamp("2020-09-07", tz="UTC"),  # US Labor Day
+        pd.Timestamp("2020-10-12", tz="UTC"),  # US Columbus Day
+        pd.Timestamp("2020-11-11", tz="UTC"),  # US Vetrans Day
+        pd.Timestamp("2020-11-26", tz="UTC"),  # US Thanksgiving
+        pd.Timestamp("2020-12-25", tz="UTC"),  # Christmas
+        pd.Timestamp("2020-12-28", tz="UTC"),  # Boxing Day
     ]
     _test_holidays(sifma_uk, holidays, start, end)
     _test_no_special_opens_closes(sifma_uk, start, end)
@@ -639,6 +665,12 @@ def test_jp_substitute_holidays():
     schedule = sifma_jp.schedule("2026-01-01", "2026-12-31")
     assert pd.Timestamp("2026-05-06") not in schedule.index  # Constitution Day (observed)
     assert pd.Timestamp("2026-09-22") not in schedule.index  # Silver Week bridge holiday
+
+
+def test_jp_holidays_before_2022():
+    schedule = sifma_jp.schedule("2018-01-01", "2021-12-31")
+    for date in ["2018-12-24", "2019-07-15", "2019-08-12", "2020-07-23", "2020-08-10", "2021-07-23", "2021-08-09"]:
+        assert pd.Timestamp(date) not in schedule.index
 
 
 def test_jp_new_year_bank_holidays():

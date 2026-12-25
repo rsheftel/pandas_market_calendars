@@ -22,6 +22,23 @@ from tests.test_market_calendar import FakeBreakCalendar, FakeCalendar, FakeETHC
 # region ---- ---- ---- Date Range LTF ---- ---- ----
 
 
+@pytest.mark.parametrize("session", ["RTH", "closed", "closed_masked"])
+def test_date_range_weekend_only_schedule(session: str) -> None:
+    schedule = mcal.get_calendar("NYSE").schedule("2024-01-06", "2024-01-07")
+
+    result = mcal.date_range(schedule, "1h", session=session)
+
+    assert_index_equal(result, pd.DatetimeIndex([], dtype="datetime64[ns, UTC]"))
+
+
+def test_date_range_empty_slice_keeps_schedule_dtype() -> None:
+    schedule = mcal.get_calendar("NYSE").schedule("2024-01-05", "2024-01-05", tz="America/New_York").iloc[:0]
+
+    result = mcal.date_range(schedule, "1h", start="2024-01-06", end="2024-01-07")
+
+    assert_index_equal(result, pd.DatetimeIndex([], dtype=schedule["market_open"].dtype))
+
+
 @pytest.mark.parametrize("timezone", ["UTC", "America/New_York", "Europe/Berlin"])
 @pytest.mark.parametrize("numeric_bound", ["start", "end"])
 def test_date_range_posix_bounds(timezone: str, numeric_bound: str) -> None:
@@ -1040,6 +1057,34 @@ def test_date_range_end_aligns_to_last_session():
     assert_index_equal(mcal.date_range(schedule, "2h", end="2020-03-09 17:00", periods=2), expected[-2:])
 
 
+def test_date_range_drops_trimmed_session_without_timestamps():
+    cal = mcal.get_calendar("NYSE")
+    schedule = cal.schedule("2023-01-03", "2023-01-04", tz=cal.tz)
+
+    # start and end are between two timestamps of the same session (11:30 and 12:30, or 15:30 and the 16:00 close)
+    for closed in ("left", "right", "both", None):
+        for force_close in (True, False, None):
+            for start, end in (("12:10", "12:20"), ("15:40", "15:50")):
+                result = mcal.date_range(
+                    schedule, "1h", closed, force_close, start=f"2023-01-04 {start}", end=f"2023-01-04 {end}"
+                )
+                assert_index_equal(result, pd.DatetimeIndex([], tz=cal.tz))
+
+    # end is before the end of the last session's first interval. The 09:30 open doesn't close an interval
+    expected = pd.DatetimeIndex(["2023-01-03 14:30", "2023-01-03 15:30", "2023-01-03 16:00"], tz=cal.tz)
+    assert_index_equal(
+        mcal.date_range(schedule, "1h", start="2023-01-03 13:30", end="2023-01-04 10:00"),
+        expected,
+    )
+    assert_index_equal(mcal.date_range(schedule, "1h", end="2023-01-04 10:00", periods=3), expected)
+
+    # it does start one
+    assert_index_equal(
+        mcal.date_range(schedule, "1h", "left", start="2023-01-03 14:30", end="2023-01-04 10:00"),
+        pd.DatetimeIndex(["2023-01-03 14:30", "2023-01-03 15:30", "2023-01-03 16:00", "2023-01-04 09:30"], tz=cal.tz),
+    )
+
+
 @pytest.mark.parametrize("day,last_label", [("2026-11-01", "2026-11-02 00:00"), ("2026-03-08", "2026-03-09 00:00")])
 @pytest.mark.parametrize("session", ["closed", "closed_masked"])
 def test_date_range_closed_ends_at_midnight_on_dst_change_day(day, last_label, session):
@@ -1055,6 +1100,72 @@ def test_date_range_closed_ends_at_midnight_on_dst_change_day(day, last_label, s
 
     assert result[0] == pd.Timestamp(f"{day} 16:00", tz=tz)
     assert result[-1] == pd.Timestamp(last_label, tz=tz)
+
+
+@pytest.mark.parametrize("tz, boundary", [("America/New_York", "00:00"), ("America/Havana", "01:00")])
+def test_date_range_closed_masked_skips_short_dst_day(tz: str, boundary: str) -> None:
+    # Only 23.5 hours elapse, but there is a full local day to mask. Havana skips midnight itself.
+    schedule = pd.DataFrame(
+        {
+            "market_open": pd.DatetimeIndex(["2026-03-07 00:15", "2026-03-09 00:15"], tz=tz),
+            "market_close": pd.DatetimeIndex(["2026-03-07 23:45", "2026-03-09 23:45"], tz=tz),
+        },
+        index=pd.DatetimeIndex(["2026-03-07", "2026-03-09"]),
+    )
+
+    result = mcal.date_range(schedule, "6h", closed="both", session="closed_masked")
+
+    expected = pd.DatetimeIndex(
+        [
+            "2026-03-07 23:45",
+            f"2026-03-08 {boundary}",
+            "2026-03-09 00:00",
+            "2026-03-09 00:15",
+            "2026-03-09 23:45",
+            "2026-03-10 00:00",
+        ],
+        tz=tz,
+    )
+    assert_index_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "tz, first, second, next_open",
+    [
+        ("America/New_York", "2026-03-08", "2026-03-09", "01:00"),  # 23h15 elapsed, 24h15 by the clock
+        ("America/New_York", "2026-11-01", "2026-11-02", "00:15"),  # 24h30 elapsed, 23h30 by the clock
+        ("Pacific/Apia", "2011-12-29", "2011-12-31", "00:15"),  # December 30 did not exist
+        ("America/New_York", "2026-11-02", "2026-11-03", "01:00"),  # 24h15 without a clock change
+    ],
+)
+def test_date_range_closed_masked_keeps_adjacent_days(tz: str, first: str, second: str, next_open: str) -> None:
+    schedule = pd.DataFrame(
+        {
+            "market_open": pd.DatetimeIndex([f"{first} 00:00", f"{second} {next_open}"], tz=tz),
+            "market_close": pd.DatetimeIndex([f"{first} 00:45", f"{second} 02:10"], tz=tz),
+        },
+        index=pd.DatetimeIndex([first, second]),
+    )
+
+    result = mcal.date_range(schedule, "6h", closed="both", session="closed_masked")
+
+    assert_index_equal(result, mcal.date_range(schedule, "6h", closed="both", session="closed"))
+
+
+def test_date_range_closed_masked_short_midnight_jump() -> None:
+    # The first local time on January 1 is 00:15, before the session starts at 00:30.
+    tz = "Asia/Kathmandu"
+    schedule = pd.DataFrame(
+        {
+            "market_open": pd.DatetimeIndex(["1985-12-30 06:00", "1986-01-01 00:30", "1986-01-02 01:00"], tz=tz),
+            "market_close": pd.DatetimeIndex(["1985-12-30 23:45", "1986-01-01 01:30", "1986-01-02 05:00"], tz=tz),
+        },
+        index=pd.DatetimeIndex(["1985-12-30", "1986-01-01", "1986-01-02"]),
+    )
+
+    result = mcal.date_range(schedule, "6h", closed="both", session="closed_masked")
+
+    assert result[2] == pd.Timestamp("1986-01-01 00:15", tz=tz)
 
 
 def test_date_range_closed_masked_split_ends_at_midnight_on_dst_change_day():
@@ -2059,3 +2170,27 @@ def test_date_range_htf_weekly_right_periods_stay_in_bounds():
     # end on the open anchor day itself: that day is returned
     actual = date_range_htf(calendar, "1W", None, "2026-11-11", 2, day_anchor="WED")
     pd.testing.assert_index_equal(actual, pd.DatetimeIndex(["2026-11-04", "2026-11-11"]).as_unit("ns"))
+
+
+def test_date_range_htf_weeks_skip_fully_closed_weeks():
+    # Golden Week 2019 on XTKS closed the whole week of 2019-04-29, and 2019-05-06 was a holiday too, so both
+    # weeks rolled onto 2019-05-07. The 2016 National Day week on XSHG (2016-10-03) closed with no open day.
+    tokyo = mcal.get_calendar("XTKS").holidays()
+    shanghai = mcal.get_calendar("XSHG").holidays()
+
+    actual = date_range_htf(tokyo, "1W", "2019-04-15", "2019-05-20", closed="left")
+    expected = ["2019-04-15", "2019-04-22", "2019-05-07", "2019-05-13", "2019-05-20"]
+    pd.testing.assert_index_equal(actual, pd.DatetimeIndex(expected).as_unit("ns"))
+
+    actual = date_range_htf(shanghai, "1W", "2016-09-19", "2016-10-23", closed="right")
+    expected = ["2016-09-23", "2016-09-30", "2016-10-14", "2016-10-21"]
+    pd.testing.assert_index_equal(actual, pd.DatetimeIndex(expected).as_unit("ns"))
+
+    # periods still counts distinct days, in both directions
+    actual = date_range_htf(tokyo, "1W", "2019-04-15", None, 5, closed="left")
+    expected = ["2019-04-15", "2019-04-22", "2019-05-07", "2019-05-13", "2019-05-20"]
+    pd.testing.assert_index_equal(actual, pd.DatetimeIndex(expected).as_unit("ns"))
+
+    actual = date_range_htf(tokyo, "1W", None, "2019-05-31", 5, closed="left")
+    expected = ["2019-04-22", "2019-05-07", "2019-05-13", "2019-05-20", "2019-05-27"]
+    pd.testing.assert_index_equal(actual, pd.DatetimeIndex(expected).as_unit("ns"))

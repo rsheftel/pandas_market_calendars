@@ -15,6 +15,7 @@ from pandas.tseries.holiday import (
 from pandas_market_calendars.holidays.us import (
     Christmas,
     USIndependenceDay,
+    USJuneteenthAfter2022,
     USMartinLutherKingJrAfter1998,
     USMemorialDay,
     USNationalDaysofMourning,
@@ -57,6 +58,7 @@ class ICEExchangeCalendar(MarketCalendar):
                         USMartinLutherKingJrAfter1998,
                         USPresidentsDay,
                         USMemorialDay,
+                        USJuneteenthAfter2022,
                         USIndependenceDay,
                         USLaborDay,
                         USThanksgivingDay,

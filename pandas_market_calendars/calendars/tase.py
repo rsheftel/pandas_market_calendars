@@ -176,6 +176,29 @@ TASEClosedDay = [
     Timestamp("2027-10-22", tz="Asia/Jerusalem"),
 ]
 
+# First and last day of the Passover and Sukkot interim days (Chol HaMoed), which close early. Fridays from 2026 are not
+# listed, because they keep the Friday close: https://www.tase.co.il/en/content/knowledge_center/trading_vacation_schedule/
+TASEInterimDays = [
+    ("2019-04-21", "2019-04-24"),
+    ("2019-10-15", "2019-10-17"),
+    ("2020-04-12", "2020-04-13"),
+    ("2020-10-04", "2020-10-08"),
+    ("2021-03-29", "2021-04-01"),
+    ("2021-09-22", "2021-09-26"),
+    ("2022-04-17", "2022-04-20"),
+    ("2022-10-11", "2022-10-13"),
+    ("2023-04-09", "2023-04-10"),
+    ("2023-10-01", "2023-10-05"),
+    ("2024-04-24", "2024-04-25"),
+    ("2024-10-20", "2024-10-22"),
+    ("2025-04-14", "2025-04-17"),
+    ("2025-10-08", "2025-10-12"),
+    ("2026-04-06", "2026-04-06"),
+    ("2026-09-28", "2026-10-01"),
+    ("2027-04-26", "2027-04-26"),
+    ("2027-10-18", "2027-10-21"),
+]
+
 
 class TASEExchangeCalendar(MarketCalendar):
     """
@@ -191,7 +214,14 @@ class TASEExchangeCalendar(MarketCalendar):
 
     Opening times for the regular trading of equities (not including closing auction call)
     Open Time: 10:00 AM Asia/Jerusalem
-    Close Time: 3:59 PM Asia/Jerusalem
+    Close Time: 5:14 PM Asia/Jerusalem (4:14 PM until 2013-06-13)
+    Friday Close Time: 1:34 PM Asia/Jerusalem
+    Sunday Close Time until 2026-01-04: 3:39 PM Asia/Jerusalem (4:14 PM until 2020-03-01)
+    Close Time on the interim days of Passover and Sukkot: 2:14 PM Asia/Jerusalem
+
+    Trading closed an hour later from 2013-06-16, except on Sundays, and Sundays closed earlier from 2020-03-08
+    https://www.prnewswire.com/news-releases/extension-of-tel-aviv-stock-exchange-trading-hours-starting-16-june-2013-209154911.html
+    https://focus.world-exchanges.org/articles/tase-announces-new-trading-hours
 
     Daylight Saving Time in Israel comes into effect on the Friday before the last Sunday in March, and lasts until the
     last Sunday in October.
@@ -222,7 +252,7 @@ class TASEExchangeCalendar(MarketCalendar):
     aliases = ["TASE"]
     regular_market_times = {
         "market_open": ((None, time(10)),),
-        "market_close": ((None, time(15, 59)),),
+        "market_close": ((None, time(16, 14)), ("2013-06-16", time(17, 14))),
     }
 
     # Last session of the Sunday-Thursday trading week; Monday-Friday trading
@@ -276,6 +306,17 @@ class TASEExchangeCalendar(MarketCalendar):
         # Friday sessions (from 2026-01-05) end at 13:34, before Shabbat
         return [(time(13, 34), FRIDAY)]
 
+    @property
+    def special_closes_adhoc(self) -> list[Any]:
+        interim_days = DatetimeIndex([day for start, end in TASEInterimDays for day in date_range(start, end)])
+        # An interim Sunday has the interim close, so it must not get the Sunday close as well
+        sundays = date_range("2013-06-16", self._sunday_end.tz_localize(None), freq="W-SUN").difference(interim_days)
+        return [
+            (time(16, 14), sundays[sundays < "2020-03-08"]),
+            (time(15, 39), sundays[sundays >= "2020-03-08"]),
+            (time(14, 14), interim_days),
+        ]
+
     def valid_days(self, start_date: Any, end_date: Any, tz: Any = "UTC") -> DatetimeIndex:
         """
         Get a DatetimeIndex of valid open business days.
@@ -293,10 +334,7 @@ class TASEExchangeCalendar(MarketCalendar):
         start_date = start_date.tz_convert(tz) if start_date.tz else start_date.tz_localize(tz)
         end_date = end_date.tz_convert(tz) if end_date.tz else end_date.tz_localize(tz)
 
-        if tz is None:
-            sunday_end = self._sunday_end.tz_localize(None)
-        else:
-            sunday_end = self._sunday_end
+        sunday_end = self._sunday_end.tz_localize(None).tz_localize(tz)
 
         # Entirely within the Monday-Friday trading week. Call super.
         if start_date > sunday_end:
