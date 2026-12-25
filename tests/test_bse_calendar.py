@@ -65,6 +65,18 @@ def test_2027_holidays():
         assert weekdays.difference(sessions).strftime("%Y-%m-%d").tolist() == holidays
 
 
+def test_bse_closed_on_diwali_laxmi_pujan():
+    bse_calendar = BSEExchangeCalendar()
+
+    # Only the evening Muhurat session is held on these days
+    for date in ("2014-10-23", "2015-11-11", "2017-10-19", "2018-11-07"):
+        assert bse_calendar.schedule(date, date).empty
+
+    # The days before are normal sessions
+    for date in ("2014-10-22", "2015-11-10", "2017-10-18", "2018-11-06"):
+        assert len(bse_calendar.schedule(date, date)) == 1
+
+
 def test_bse_and_nse_aliases_are_separate_calendars():
     assert get_calendar("BSE").name == "BSE"
     assert get_calendar("XBOM").name == "BSE"
