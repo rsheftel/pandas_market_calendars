@@ -15,6 +15,7 @@ Change Log
 - Fixed XKRX showing regular hours on the first trading day of the year and on college entrance exam days, when it opens late (and on exam days also closes late), and added the 2026-11-19 exam day (PR #573)
 - Fixed CME Globex Crypto having a duplicate special close on 2025-07-04, which caused close_time_on("2025-07-04") and cal["market_close", "2025-07-04"] to raise TypeError, while keeping the 12:00 close on 2025-07-04 and 16:00 close on 2026-07-03 (PR #574)
 - Closed SIFMA UK on the one-off UK bank holidays of 2020-05-08 (VE Day, moved from May 4, which is now open), 2022-09-19 (state funeral of Queen Elizabeth II) and 2023-05-08 (coronation of King Charles III) (PR #575)
+- Fixed TASE closing at 15:59 instead of 17:14 Monday to Thursday, with the earlier Sunday, pre-2013 and pre-2020 closes and 14:14 closes on the interim days of Passover and Sukkot from 2019 to 2027 (PR #581)
 
 5.7.2 (12/14/2026)
 ~~~~~~~~~~~~~~~~~~
