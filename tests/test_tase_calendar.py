@@ -47,6 +47,14 @@ def test_tase_trading_week_transition():
     assert_index_equal(actual, expected)
 
 
+def test_tase_valid_days_across_transition_in_any_time_zone():
+    tase = mcal.get_calendar("TASE")
+    expected = tase.valid_days("2025-12-28", "2026-01-12", tz=None)
+
+    for tz in ("Asia/Jerusalem", "America/New_York"):
+        assert_index_equal(tase.valid_days("2025-12-28", "2026-01-12", tz=tz).tz_localize(None), expected)
+
+
 def test_tase_friday_early_close():
     actual = mcal.get_calendar("TASE").schedule("2026-01-05", "2026-01-09")
 

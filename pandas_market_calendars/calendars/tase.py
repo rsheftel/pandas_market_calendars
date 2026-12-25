@@ -334,10 +334,7 @@ class TASEExchangeCalendar(MarketCalendar):
         start_date = start_date.tz_convert(tz) if start_date.tz else start_date.tz_localize(tz)
         end_date = end_date.tz_convert(tz) if end_date.tz else end_date.tz_localize(tz)
 
-        if tz is None:
-            sunday_end = self._sunday_end.tz_localize(None)
-        else:
-            sunday_end = self._sunday_end
+        sunday_end = self._sunday_end.tz_localize(None).tz_localize(tz)
 
         # Entirely within the Monday-Friday trading week. Call super.
         if start_date > sunday_end:

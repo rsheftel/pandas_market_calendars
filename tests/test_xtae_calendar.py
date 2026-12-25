@@ -51,3 +51,12 @@ def test_xtae_sunday_close():
     )
 
     assert_series_equal(actual["market_close"], expected)
+
+
+def test_xtae_valid_days_accepts_tz_aware_dates():
+    xtae = mcal.get_calendar("XTAE")
+
+    # before, across and after the change to a Monday-Friday trading week on 2026-01-05
+    for start, end in (("2025-12-01", "2025-12-12"), ("2025-12-28", "2026-01-12"), ("2026-02-01", "2026-02-13")):
+        actual = xtae.valid_days(pd.Timestamp(start, tz=xtae.tz), pd.Timestamp(end, tz=xtae.tz), tz=xtae.tz)
+        assert_index_equal(actual.tz_localize(None), xtae.valid_days(start, end, tz=None))

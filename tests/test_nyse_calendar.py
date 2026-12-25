@@ -132,6 +132,12 @@ def test_valid_days():
     valid_w_tz = cal.valid_days(start, end, tz="UTC").tz_localize(None)
     assert_index_equal(valid, valid_w_tz)
 
+    # test across the end of the Saturday sessions in 1952
+    start, end = "1952-05-19", "1952-10-06"
+    valid = cal.valid_days(start, end, tz=None)
+    for tz in ("America/New_York", "Asia/Tokyo"):
+        assert_index_equal(cal.valid_days(start, end, tz=tz).tz_localize(None), valid)
+
 
 def test_valid_days_tz_aware():
     calendar = NYSEExchangeCalendar()

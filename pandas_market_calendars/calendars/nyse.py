@@ -1330,10 +1330,7 @@ class NYSEExchangeCalendar(MarketCalendar):
         end_date = end_date.tz_convert(tz) if end_date.tz else end_date.tz_localize(tz)
 
         # Starting Monday Sept. 29, 1952, no more saturday trading days
-        if tz is None:
-            saturday_end = self._saturday_end.tz_localize(None)
-        else:
-            saturday_end = self._saturday_end
+        saturday_end = self._saturday_end.tz_localize(None).tz_localize(tz)
 
         # Don't care about Saturdays. Call super.
         if start_date > saturday_end:
