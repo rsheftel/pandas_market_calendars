@@ -22,6 +22,7 @@ Change Log
 - Fixed date_range raising "negative dimensions are not allowed" or returning a timestamp before start or after end when start and end fall between the timestamps of the same session, by dropping a session that trimming leaves without timestamps (PR #577)
 - Fixed open_at_time and is_open_now raising IndexError instead of ValueError for schedules with no trading days, such as a weekend-only range (PR #578)
 - Fixed XTAE having two closes on interim days of Passover and Sukkot that are also Sundays or, from 2026, Fridays, so close_time_on raised TypeError and the schedule close depended on the requested range; these days now use the earlier close (PR #583)
+- Closed BSE on Diwali Laxmi Pujan in 2014, 2015, 2017 and 2018 (2014-10-23, 2015-11-11, 2017-10-19 and 2018-11-07), when only the evening Muhurat session was held (PR #580)
 
 5.7.2 (12/14/2026)
 ~~~~~~~~~~~~~~~~~~
