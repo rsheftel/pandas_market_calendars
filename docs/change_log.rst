@@ -16,6 +16,7 @@ Change Log
 - Fixed CME Globex Crypto having a duplicate special close on 2025-07-04, which caused close_time_on("2025-07-04") and cal["market_close", "2025-07-04"] to raise TypeError, while keeping the 12:00 close on 2025-07-04 and 16:00 close on 2026-07-03 (PR #574)
 - Closed SIFMA UK on the one-off UK bank holidays of 2020-05-08 (VE Day, moved from May 4, which is now open), 2022-09-19 (state funeral of Queen Elizabeth II) and 2023-05-08 (coronation of King Charles III) (PR #575)
 - Fixed TASE closing at 15:59 instead of 17:14 Monday to Thursday, with the earlier Sunday, pre-2013 and pre-2020 closes and 14:14 closes on the interim days of Passover and Sukkot from 2019 to 2027 (PR #581)
+- Added the 2027 NSE and BSE holidays from the exchange circulars of 2026-12-22; the Diwali Muhurat day (2027-10-29) is closed on NSE until its session times are announced (PR #579)
 
 5.7.2 (12/14/2026)
 ~~~~~~~~~~~~~~~~~~
