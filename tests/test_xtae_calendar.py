@@ -23,6 +23,28 @@ def test_xtae_schedule():
     assert_index_equal(actual, expected)
 
 
+def test_xtae_interim_days_have_one_close():
+    xtae = mcal.get_calendar("XTAE")
+    closes = {
+        "2020-04-12": "14:15",  # Sunday in Passover
+        "2020-04-13": "14:15",
+        "2020-04-19": "15:40",  # Sunday after Passover
+        "2020-10-04": "14:15",  # Sunday in Sukkot
+        "2026-04-03": "13:50",  # Friday in Passover
+        "2026-04-06": "14:15",
+        "2026-04-10": "13:50",  # Friday after Passover
+    }
+
+    assert xtae.special_dates("market_close", "2020-01-01", "2026-12-20").index.is_unique
+
+    schedule = xtae.schedule("2020-01-01", "2026-12-20", tz=xtae.tz)["market_close"]
+    for day, close in closes.items():
+        assert schedule[day].strftime("%H:%M") == close
+        # the close must not depend on the requested range
+        assert xtae.schedule(day, day, tz=xtae.tz)["market_close"].iloc[0].strftime("%H:%M") == close
+        assert xtae.close_time_on(day).strftime("%H:%M") == close
+
+
 def test_xtae_sunday_close():
     actual = mcal.get_calendar("XTAE").schedule("2012-07-01", "2012-07-10")
 
