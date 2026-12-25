@@ -19,6 +19,7 @@ Change Log
 - Added the 2027 NSE and BSE holidays from the exchange circulars of 2026-12-22; the Diwali Muhurat day (2027-10-29) is closed on NSE until its session times are announced (PR #579)
 - Closed HKEX at 12:30 on the half days before March 2011: Christmas Eve and New Year's Eve in 2009 and 2010, and Lunar New Year's Eve 2011 (PR #582)
 - Fixed valid_days raising TypeError on NYSE, TASE and XTAE (and calendars inheriting from them) when a range crosses a change in the trading week with a time zone other than UTC, or for XTAE when the dates have a time zone (PR #576)
+- Fixed date_range raising "negative dimensions are not allowed" or returning a timestamp before start or after end when start and end fall between the timestamps of the same session, by dropping a session that trimming leaves without timestamps (PR #577)
 
 5.7.2 (12/14/2026)
 ~~~~~~~~~~~~~~~~~~
