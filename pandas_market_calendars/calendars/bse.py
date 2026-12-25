@@ -425,6 +425,16 @@ BSEClosedDay = [
     Timestamp("2026-11-10", tz="UTC"),  # Tue, Diwali-Balipratipada
     Timestamp("2026-11-24", tz="UTC"),  # Tue, Prakash Gurpurb Sri Guru Nanak Dev
     Timestamp("2026-12-25", tz="UTC"),  # Fri, Christmas
+    Timestamp("2027-01-26", tz="UTC"),  # Tue, Republic Day
+    Timestamp("2027-03-10", tz="UTC"),  # Wed, Id-Ul-Fitr (Ramadan Eid)
+    Timestamp("2027-03-22", tz="UTC"),  # Mon, Holi
+    Timestamp("2027-03-26", tz="UTC"),  # Fri, Good Friday
+    Timestamp("2027-04-14", tz="UTC"),  # Wed, Dr. Baba Saheb Ambedkar Jayanti
+    Timestamp("2027-04-15", tz="UTC"),  # Thu, Shri Ram Navami
+    Timestamp("2027-04-19", tz="UTC"),  # Mon, Shri Mahavir Jayanti
+    Timestamp("2027-05-17", tz="UTC"),  # Mon, Bakri Id
+    Timestamp("2027-06-16", tz="UTC"),  # Wed, Muharram
+    Timestamp("2027-10-29", tz="UTC"),  # Fri, Diwali Laxmi Pujan
 ]
 
 
@@ -435,7 +445,7 @@ class BSEExchangeCalendar(MarketCalendar):
     Close Time: 3:30 PM, Asia/Calcutta
 
     Due to the complexity around the BSE holidays, we are hardcoding a list
-    of holidays back to 1997, and forward through 2026.  There are no known
+    of holidays back to 1997, and forward through 2027.  There are no known
     early closes or late opens.
     """
 

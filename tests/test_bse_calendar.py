@@ -18,12 +18,12 @@ def test_time_zone():
 def test_holidays():
     bse_calendar = BSEExchangeCalendar()
 
-    trading_days = bse_calendar.valid_days(pd.Timestamp("1997-01-01"), pd.Timestamp("2026-12-31"))
+    trading_days = bse_calendar.valid_days(pd.Timestamp("1997-01-01"), pd.Timestamp("2027-12-31"))
     for session_label in BSEClosedDay:
         assert session_label not in trading_days
 
     nse_calendar = NSEExchangeCalendar()
-    nse_trading_days = nse_calendar.valid_days(pd.Timestamp("1997-01-01"), pd.Timestamp("2026-12-31"))
+    nse_trading_days = nse_calendar.valid_days(pd.Timestamp("1997-01-01"), pd.Timestamp("2027-12-31"))
     for session_label in NSEClosedDay:
         assert session_label not in nse_trading_days
 
@@ -39,6 +39,30 @@ def test_holidays():
     assert pd.Timestamp("2024-11-20", tz="UTC") not in bse_calendar.valid_days("2024-11-18", "2024-11-21")
     assert pd.Timestamp("2026-01-15", tz="UTC") not in bse_calendar.valid_days("2026-01-13", "2026-01-16")
     assert pd.Timestamp("2026-01-15", tz="UTC") not in nse_calendar.valid_days("2026-01-13", "2026-01-16")
+
+
+def test_2027_holidays():
+    # NSE circular NSE/CMTR/78111 and BSE notice 20261222-8, both dated 2026-12-22, list the same weekday holidays.
+    holidays = [
+        "2027-01-26",  # Tue, Republic Day
+        "2027-03-10",  # Wed, Id-Ul-Fitr
+        "2027-03-22",  # Mon, Holi
+        "2027-03-26",  # Fri, Good Friday
+        "2027-04-14",  # Wed, Dr. Baba Saheb Ambedkar Jayanti
+        "2027-04-15",  # Thu, Shri Ram Navami
+        "2027-04-19",  # Mon, Shri Mahavir Jayanti
+        "2027-05-17",  # Mon, Bakri Id
+        "2027-06-16",  # Wed, Muharram
+        "2027-10-29",  # Fri, Diwali Laxmi Pujan
+    ]
+    weekdays = pd.bdate_range("2027-01-01", "2027-12-31", tz="UTC")
+    assert len(weekdays) == 261
+
+    for calendar in (BSEExchangeCalendar(), NSEExchangeCalendar()):
+        sessions = calendar.schedule("2027-01-01", "2027-12-31").index.tz_localize("UTC")
+
+        assert len(sessions) == 251
+        assert weekdays.difference(sessions).strftime("%Y-%m-%d").tolist() == holidays
 
 
 def test_bse_and_nse_aliases_are_separate_calendars():
