@@ -18,6 +18,7 @@ Change Log
 - Fixed TASE closing at 15:59 instead of 17:14 Monday to Thursday, with the earlier Sunday, pre-2013 and pre-2020 closes and 14:14 closes on the interim days of Passover and Sukkot from 2019 to 2027 (PR #581)
 - Added the 2027 NSE and BSE holidays from the exchange circulars of 2026-12-22; the Diwali Muhurat day (2027-10-29) is closed on NSE until its session times are announced (PR #579)
 - Closed HKEX at 12:30 on the half days before March 2011: Christmas Eve and New Year's Eve in 2009 and 2010, and Lunar New Year's Eve 2011 (PR #582)
+- Fixed valid_days raising TypeError on NYSE, TASE and XTAE (and calendars inheriting from them) when a range crosses a change in the trading week with a time zone other than UTC, or for XTAE when the dates have a time zone (PR #576)
 
 5.7.2 (12/14/2026)
 ~~~~~~~~~~~~~~~~~~
