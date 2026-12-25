@@ -272,6 +272,18 @@ class XTAEExchangeCalendar(TradingCalendar):
             weekmask=weekmask,
         )
 
+    def _special_dates(self, calendars: Any, ad_hoc_dates: Any, start: Any, end: Any) -> pd.Series:
+        """
+        Keep only the earliest close of each day.
+
+        The interim days of Passover and Sukkot close at 14:15. When one is a Sunday (15:40) or, from 2026, a Friday
+        (13:50), exchange_calendars gives both closes for that day.
+
+        See: https://www.tase.co.il/en/content/knowledge_center/trading_vacation_schedule
+        """
+        dates = super()._special_dates(calendars, ad_hoc_dates, start, end).sort_values()
+        return dates[~dates.index.duplicated()]
+
     def valid_days(self, start_date: Any, end_date: Any, tz: Any = "UTC") -> pd.DatetimeIndex:
         """
         Get a DatetimeIndex of valid open business days, handling the XTAE weekmask transition.
