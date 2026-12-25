@@ -983,7 +983,8 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
     def open_at_time(self, schedule: Any, timestamp: Any, include_close: bool = False, only_rth: bool = False) -> bool:
         """
         Determine if a given timestamp is during an open time for the market. If the timestamp is
-        before the first open time or after the last close time of `schedule`, a ValueError will be raised.
+        before the first open time or after the last close time of `schedule`, or `schedule` has no trading days,
+        a ValueError will be raised.
 
         :param schedule: schedule DataFrame
         :param timestamp: the timestamp to check for. Assumed to be UTC, if it doesn't include tz information.
@@ -1014,7 +1015,7 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
             ix = cols.map(self._oc_market_times.index)
             lowest, highest = cols[ix == ix.min()][0], cols[ix == ix.max()][0]
 
-        if timestamp < schedule[lowest].iat[0] or timestamp > schedule[highest].iat[-1]:
+        if schedule.empty or timestamp < schedule[lowest].iat[0] or timestamp > schedule[highest].iat[-1]:
             raise ValueError("The provided timestamp is not covered by the schedule")
 
         day = schedule[schedule[lowest].le(timestamp)].iloc[-1].dropna().sort_values()
