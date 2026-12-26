@@ -446,7 +446,7 @@ class TASEExchangeCalendar(MarketCalendar):
     The holidays start in 2005. Before 2019 they are the ones of exchange_calendars, plus the election days with a source
 
     Opening times for the regular trading of equities (not including closing auction call)
-    Open Time: 10:00 AM Asia/Jerusalem
+    Open Time: 10:00 AM Asia/Jerusalem (9:45 AM until 2020-01-30)
     Close Time: 5:14 PM Asia/Jerusalem (4:14 PM until 2013-06-13)
     Friday Close Time: 1:34 PM Asia/Jerusalem
     Sunday Close Time until 2026-01-04: 3:39 PM Asia/Jerusalem (4:14 PM until 2020-03-01)
@@ -455,6 +455,8 @@ class TASEExchangeCalendar(MarketCalendar):
     Trading closed an hour later from 2013-06-16, except on Sundays, and Sundays closed earlier from 2020-03-08
     https://www.prnewswire.com/news-releases/extension-of-tel-aviv-stock-exchange-trading-hours-starting-16-june-2013-209154911.html
     https://focus.world-exchanges.org/articles/tase-announces-new-trading-hours
+
+    The open is that of the shares in the TASE indices, which moved from 9:45 to 10:00 on 2020-02-02 (same links)
 
     Daylight Saving Time in Israel comes into effect on the Friday before the last Sunday in March, and lasts until the
     last Sunday in October.
@@ -484,7 +486,7 @@ class TASEExchangeCalendar(MarketCalendar):
 
     aliases = ["TASE"]
     regular_market_times = {
-        "market_open": ((None, time(10)),),
+        "market_open": ((None, time(9, 45)), ("2020-02-02", time(10))),
         "market_close": ((None, time(16, 14)), ("2013-06-16", time(17, 14))),
     }
 
