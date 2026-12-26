@@ -245,3 +245,41 @@ def test_tase_2021_2024_corrected_dates():
     # neighbouring trading days are unchanged
     for date in ["2021-03-22", "2022-05-03", "2023-03-09", "2023-11-01", "2024-02-28", "2024-03-26"]:
         assert pd.Timestamp(date, tz="UTC") in sessions
+
+
+def test_tase_holidays_before_2019():
+    sessions = mcal.get_calendar("TASE").valid_days("2005-01-01", "2018-12-31", tz=None)
+    weekdays = pd.bdate_range("2015-01-01", "2015-12-31", freq="C", weekmask="Sun Mon Tue Wed Thu")
+
+    closed_2015 = weekdays.difference(sessions).strftime("%Y-%m-%d").tolist()
+
+    assert closed_2015 == [
+        "2015-03-05",  # Purim
+        "2015-03-17",  # Knesset election
+        "2015-04-09",  # Passover II eve (Passover I and II were on a Saturday and a Friday)
+        "2015-04-22",  # Memorial Day
+        "2015-04-23",  # Independence Day
+        "2015-05-24",  # Shavuot
+        "2015-07-26",  # Tisha beAv
+        "2015-09-13",  # Jewish New Year eve
+        "2015-09-14",  # Jewish New Year
+        "2015-09-15",
+        "2015-09-22",  # Yom Kippur eve
+        "2015-09-23",  # Yom Kippur
+        "2015-09-27",  # Sukkoth eve
+        "2015-09-28",  # Sukkoth
+        "2015-10-04",  # Simchat Tora eve
+        "2015-10-05",  # Simchat Tora
+    ]
+
+    # Knesset election 2013 and municipal elections 2018, with the trading days next to them
+    for date in ["2013-01-22", "2018-10-30"]:
+        assert pd.Timestamp(date) not in sessions
+    for date in ["2013-01-21", "2013-01-23", "2018-10-29", "2018-10-31"]:
+        assert pd.Timestamp(date) in sessions
+
+    # 210 holidays and the three election days
+    all_weekdays = pd.bdate_range("2005-01-01", "2018-12-31", freq="C", weekmask="Sun Mon Tue Wed Thu")
+    closed = all_weekdays.difference(sessions)
+    assert len(closed) == 213
+    assert closed.year.value_counts().between(12, 17).all()
