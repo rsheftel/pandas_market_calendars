@@ -1,6 +1,10 @@
 Change Log
 ==========
 
+Unreleased
+~~~~~~~~~~
+- Fixed NYSE date_range_htf raising IndexError or repeating a fiscal year when a range spans the 1952 change to a five-day trading week.
+
 5.7.4 (12/25/2026)
 ~~~~~~~~~~~~~~~~~~
 - Added the Ho Chi Minh City Stock Exchange (HOSE, alias XSTC), open 9:00 to 14:45 Asia/Ho_Chi_Minh with a break from 11:30 to 13:00, with the holidays from 2015 to 2026 (PR #594)
