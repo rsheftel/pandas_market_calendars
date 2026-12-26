@@ -1036,7 +1036,7 @@ are looked for in two properties:
     # If you want to use the equity options exchange (8:30 - 15:00), including the order acceptance time at 7:30, and
     # some special cases when the order acceptance time was different, do this:
     
-    from pandas_market_calendars.exchange_calendar_cboe import CFEExchangeCalendar 
+    from pandas_market_calendars.calendars.cboe import CFEExchangeCalendar 
     
     class DemoOptionsCalendar(CFEExchangeCalendar):  # Inherit what doesn't need to change
         name = "Demo_Options"

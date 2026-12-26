@@ -64,4 +64,4 @@ To create a new exchange (or OTC market):
 
 .. code:: python
 
-   from .exchange_calendar_xxx import XXXExchangeCalendar
+   from .calendars.xxx import XXXExchangeCalendar
