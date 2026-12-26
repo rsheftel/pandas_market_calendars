@@ -6,8 +6,15 @@ import pytest
 from pandas.testing import assert_frame_equal, assert_series_equal
 
 import pandas_market_calendars as mcal
+from pandas_market_calendars.calendar_utils import convert_freq
 from pandas_market_calendars.calendars.nyse import NYSEExchangeCalendar
 from tests.test_market_calendar import FakeBreakCalendar, FakeCalendar, FakeETHCalendar
+
+
+def test_convert_freq_upsampling_keeps_off_session_timestamps():
+    index = pd.DatetimeIndex(["2026-06-05 22:00", "2026-06-06 02:00"], tz="UTC")
+    expected = pd.date_range(index[0], index[-1], freq="1h")
+    assert convert_freq(index, "1h").equals(expected)
 
 
 def test_get_calendar():
