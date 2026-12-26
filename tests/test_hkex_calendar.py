@@ -106,13 +106,27 @@ def test_half_days_close_at_noon():
 
 
 def test_half_days_close_at_1230_before_march_2011():
-    # HKEX news releases: https://www.hkex.com.hk/News/News-Release/2009/0912232news
+    # HKEX news releases: https://www.hkex.com.hk/News/News-Release/2007/0710312news,
+    # https://www.hkex.com.hk/News/News-Release/2009/0912232news
     # and https://www.hkex.com.hk/News/News-Release/2011/1101243news
     hkex = HKEXExchangeCalendar()
-    schedule = hkex.schedule("2009-12-01", "2011-03-04", tz="Asia/Hong_Kong")
+    schedule = hkex.schedule("2001-01-01", "2011-03-04", tz="Asia/Hong_Kong")
 
+    # both eves fall on weekends in 2005 and 2006
     early = hkex.early_closes(schedule)
     assert early.index.strftime("%Y-%m-%d").tolist() == [
+        "2001-12-24",
+        "2001-12-31",
+        "2002-12-24",
+        "2002-12-31",
+        "2003-12-24",
+        "2003-12-31",
+        "2004-12-24",
+        "2004-12-31",
+        "2007-12-24",
+        "2007-12-31",
+        "2008-12-24",
+        "2008-12-31",
         "2009-12-24",
         "2009-12-31",
         "2010-12-24",
