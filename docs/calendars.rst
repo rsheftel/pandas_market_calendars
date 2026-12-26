@@ -20,6 +20,7 @@ Exchange  OSE          OSEExchangeCalendar       Yes         busteren
 Exchange  SSE          SSEExchangeCalendar       Yes         keli
 Exchange  TASE         TASEExchangeCalendar                  gabglus
 Exchange  HKEX         HKEXExchangeCalendar      Yes         1dot75cm
+Exchange  HOSE         HOSEExchangeCalendar                  juno-kyojin
 Exchange  ASX          ASXExchangeCalendar                   pulledlamb
 Exchange  BSE          BSEExchangeCalendar       Yes         rakesh1988
 Exchange  NSE          NSEExchangeCalendar       Yes         rakesh1988
