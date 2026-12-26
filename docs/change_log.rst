@@ -3,6 +3,7 @@ Change Log
 
 5.7.4 (12/25/2026)
 ~~~~~~~~~~~~~~~~~~
+- Opened TASE at 9:45 before 2020-02-02, when the open moved to 10:00 (PR #589)
 - Added the TASE holidays from 2005 to 2018, including the Knesset election days of 2013-01-22 and 2015-03-17 and the municipal election day of 2018-10-30 (PR #590)
 
 5.7.3 (12/25/2026)
