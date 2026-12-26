@@ -84,6 +84,19 @@ def _closing_times(start, end):
     return dict(zip(schedule.index.strftime("%Y-%m-%d"), schedule["market_close"].dt.strftime("%H:%M"), strict=True))
 
 
+def test_tase_open_moved_to_ten_in_2020():
+    schedule = mcal.get_calendar("TASE").schedule("2020-01-29", "2020-02-03", tz="Asia/Jerusalem")
+
+    actual = dict(zip(schedule.index.strftime("%Y-%m-%d"), schedule["market_open"].dt.strftime("%H:%M"), strict=True))
+
+    assert actual == {
+        "2020-01-29": "09:45",
+        "2020-01-30": "09:45",
+        "2020-02-02": "10:00",  # Sun
+        "2020-02-03": "10:00",
+    }
+
+
 def test_tase_regular_and_sunday_closes():
     # the regular close moved from 16:14 to 17:14 on 2013-06-16, but not on Sundays
     assert _closing_times("2013-06-12", "2013-06-17") == {
