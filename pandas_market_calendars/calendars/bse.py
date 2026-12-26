@@ -449,8 +449,15 @@ class BSEExchangeCalendar(MarketCalendar):
     Close Time: 3:30 PM, Asia/Calcutta
 
     Due to the complexity around the BSE holidays, we are hardcoding a list
-    of holidays back to 1997, and forward through 2027.  There are no known
-    early closes or late opens.
+    of holidays back to 1997, and forward through 2027.
+
+    Weekend sessions since 2006 are listed in adhoc_sessions: union budget
+    sessions at regular hours, and special live sessions held to test systems.
+    Each has a BSE bhavcopy whose closes are the PREVCLOSE of the next session.
+    Muhurat sessions are not included, on weekends or on weekdays.
+
+    The sessions on 2024-03-02 and 2024-05-18 were held in two parts, modeled
+    as interruptions from 10:00 AM to 11:30 AM.
     """
 
     aliases = ["BSE", "XBOM"]
@@ -474,6 +481,57 @@ class BSEExchangeCalendar(MarketCalendar):
     @property
     def adhoc_holidays(self) -> list[Any]:
         return BSEClosedDay
+
+    @property
+    def adhoc_sessions(self) -> list[Any]:
+        return [
+            "2006-04-29",
+            "2006-06-25",
+            "2010-02-06",
+            "2012-01-07",
+            "2012-03-03",
+            "2012-04-28",
+            "2012-09-08",
+            "2013-05-11",
+            "2014-03-22",
+            "2015-02-28",  # Union budget
+            "2020-02-01",  # Union budget
+            "2024-01-20",  # Regular hours, before the closure on 2024-01-22
+            "2024-03-02",
+            "2024-05-18",
+            "2025-02-01",  # Union budget
+            "2026-02-01",  # Union budget
+        ]
+
+    @property
+    def special_opens_adhoc(self) -> list[Any]:
+        return [
+            (time(10, 30), ["2006-04-29", "2006-06-25"]),
+            (time(11, 0), ["2010-02-06"]),
+            (
+                time(11, 15),
+                ["2012-01-07", "2012-03-03", "2012-04-28", "2012-09-08", "2013-05-11", "2014-03-22"],
+            ),
+        ]
+
+    @property
+    def special_closes_adhoc(self) -> list[Any]:
+        return [
+            (time(11, 30), ["2006-06-25"]),
+            (time(12, 30), ["2010-02-06", "2024-03-02", "2024-05-18"]),
+            (
+                time(12, 45),
+                ["2012-01-07", "2012-03-03", "2012-04-28", "2012-09-08", "2013-05-11", "2014-03-22"],
+            ),
+            (time(13, 30), ["2006-04-29"]),
+        ]
+
+    @property
+    def interruptions(self) -> list[Any]:
+        return [
+            ("2024-03-02", time(10, 0), time(11, 30)),
+            ("2024-05-18", time(10, 0), time(11, 30)),
+        ]
 
 
 # Re-exported for backward compatibility; NSE lives in calendars/nse.py.
