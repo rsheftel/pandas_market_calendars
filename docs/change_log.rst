@@ -3,6 +3,7 @@ Change Log
 
 5.7.4 (12/25/2026)
 ~~~~~~~~~~~~~~~~~~
+- Fixed CME_Equity closing at 12:00 instead of 12:15 on Black Friday, Christmas Eve and July 3 (when July 4th is a Tuesday to Friday), and showing no session on the National Days of Mourning of 2004-06-11, 2007-01-02, 2018-12-05 and 2025-01-09, and fixed CME_Rate having no early close at 12:00 on Juneteenth from 2022 and no session on 2025-01-09, when it closed at 12:15 (PR #592)
 - Opened TASE at 9:45 before 2020-02-02, when the open moved to 10:00 (PR #589)
 - Added the TASE holidays from 2005 to 2018, including the Knesset election days of 2013-01-22 and 2015-03-17 and the municipal election day of 2018-10-30 (PR #590)
 
