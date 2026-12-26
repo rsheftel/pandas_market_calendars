@@ -185,3 +185,22 @@ def test_good_friday_2024_and_2025_are_closed():
 
     assert pd.Timestamp("2024-03-29") not in schedule.index
     assert pd.Timestamp("2025-04-18") not in schedule.index
+
+
+def test_1215_early_closes():
+    cme = CMEEquityExchangeCalendar()
+    schedule = cme.schedule("2012-01-01", "2026-12-31", tz=cme.tz)
+
+    # Day before July 4th, Black Friday and Christmas Eve
+    for date in ["2012-07-03", "2019-07-03", "2023-07-03", "2013-11-29", "2022-11-25", "2020-12-24", "2026-12-24"]:
+        assert schedule.loc[date].market_close == pd.Timestamp(f"{date} 12:15:00", tz=cme.tz)
+
+
+def test_national_days_of_mourning_close_after_overnight_session():
+    cme = CMEEquityExchangeCalendar()
+    schedule = cme.schedule("1994-01-01", "2025-12-31", tz=cme.tz)
+
+    assert "1994-04-27" not in schedule.index
+    closes = {"2004-06-11": "08:00", "2007-01-02": "08:15", "2018-12-05": "08:30", "2025-01-09": "08:30"}
+    for date, close in closes.items():
+        assert schedule.loc[date].market_close == pd.Timestamp(f"{date} {close}", tz=cme.tz)
