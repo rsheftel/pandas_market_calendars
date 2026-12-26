@@ -110,6 +110,24 @@ def test_merge_schedules_w_break():
     assert "break_end" not in result.columns
 
 
+@pytest.mark.parametrize("how", ["outer", "inner"])
+def test_merge_single_schedule_drops_break_columns(how):
+    cal = FakeBreakCalendar()
+    schedule = cal.schedule("2016-12-20", "2016-12-30")
+    expected = schedule[["market_open", "market_close"]]
+    with pytest.warns(UserWarning, match="Merge schedules will drop"):
+        result = mcal.merge_schedules([schedule], how=how)
+    assert_frame_equal(result, expected)
+    assert "break_start" in schedule.columns
+    assert "break_end" in schedule.columns
+
+
+def test_merge_single_schedule_rejects_invalid_how():
+    schedule = FakeCalendar().schedule("2016-12-20", "2016-12-30")
+    with pytest.raises(ValueError, match='how argument must be "inner" or "outer"'):
+        mcal.merge_schedules([schedule], how="left")
+
+
 def test_mark_session():
     cal = FakeETHCalendar()
     sched = cal.schedule("2020-01-01", "2020-02-01", market_times="all", tz=cal.tz)
