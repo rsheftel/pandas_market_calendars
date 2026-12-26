@@ -3,7 +3,7 @@ Change Log
 
 5.7.4 (12/25/2026)
 ~~~~~~~~~~~~~~~~~~
-- TBD
+- Added the TASE holidays from 2005 to 2018, including the Knesset election days of 2013-01-22 and 2015-03-17 and the municipal election day of 2018-10-30 (PR #590)
 
 5.7.3 (12/25/2026)
 ~~~~~~~~~~~~~~~~~~
