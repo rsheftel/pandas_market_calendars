@@ -43,6 +43,7 @@ from .calendars.eurex import EUREXExchangeCalendar
 from .calendars.eurex_fixed_income import EUREXFixedIncomeCalendar
 from .calendars.forex import ForexExchangeCalendar
 from .calendars.hkex import HKEXExchangeCalendar
+from .calendars.hose import HOSEExchangeCalendar
 from .calendars.ice import ICEExchangeCalendar
 from .calendars.iex import IEXExchangeCalendar
 from .calendars.jpx import JPXExchangeCalendar
