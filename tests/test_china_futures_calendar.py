@@ -122,6 +122,24 @@ def test_cffex_sessions():
     assert "night_close" not in GFEXExchangeCalendar().market_times
 
 
+def test_cffex_equity_hours_changed_in_2016() -> None:
+    equity = CFFEXExchangeCalendar().schedule("2015-12-31", "2016-01-05")
+
+    assert equity.loc["2015-12-31", "market_open"] == sh("2015-12-31 09:15")
+    assert equity.loc["2015-12-31", "market_close"] == sh("2015-12-31 15:15")
+    assert equity.loc["2016-01-05", "market_open"] == sh("2016-01-05 09:30")
+    assert equity.loc["2016-01-05", "market_close"] == sh("2016-01-05 15:00")
+
+
+def test_cffex_bond_open_changed_in_july_2020() -> None:
+    bond = CFFEXBondExchangeCalendar().schedule("2020-07-17", "2020-07-20")
+
+    assert bond.loc["2020-07-17", "market_open"] == sh("2020-07-17 09:15")
+    assert bond.loc["2020-07-20", "market_open"] == sh("2020-07-20 09:30")
+    assert bond.loc["2020-07-17", "market_close"] == sh("2020-07-17 15:15")
+    assert bond.loc["2020-07-20", "market_close"] == sh("2020-07-20 15:15")
+
+
 @pytest.mark.parametrize(
     "cls, night_close",
     [
