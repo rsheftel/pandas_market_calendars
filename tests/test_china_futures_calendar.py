@@ -251,16 +251,31 @@ def test_night_session_suspended_in_2020():
     assert times(sched.loc[["2020-05-07"]], ["market_open"]) == ["Wed 05-06 21:00"]
 
 
-def test_before_night_trading_started():
-    sched = SHFEBaseMetalsCalendar().schedule("2013-12-19", "2013-12-20")
-    assert times(sched.loc[["2013-12-19"]], ["market_open", "night_close"]) == [
-        "Thu 12-19 09:00",
-        "Thu 12-19 09:00",
-    ]
-    assert times(sched.loc[["2013-12-20"]], ["market_open", "night_close"]) == [
-        "Thu 12-19 21:00",
-        "Fri 12-20 01:00",
-    ]
+@pytest.mark.parametrize(
+    "calendar_name, launch_date, first_trading_day",
+    [
+        ("SHFE_AU", "2013-07-05", "2013-07-08"),
+        ("SHFE_CU", "2013-12-20", "2013-12-23"),
+        ("SHFE_RB", "2014-12-26", "2014-12-29"),
+        ("DCE_P", "2014-07-04", "2014-07-07"),
+        ("CZCE_SR", "2014-12-12", "2014-12-15"),
+        ("INE_SC", "2018-03-26", "2018-03-27"),
+        ("INE_NR", "2019-08-12", "2019-08-13"),
+        ("INE_BC", "2020-11-19", "2020-11-20"),
+    ],
+)
+def test_first_night_session(calendar_name: str, launch_date: str, first_trading_day: str) -> None:
+    sched = mcal.get_calendar(calendar_name).schedule(launch_date, first_trading_day)
+
+    # The launch date itself has only the day session. That evening belongs to the next trading day.
+    assert sched.loc[launch_date, "market_open"] == sh(f"{launch_date} 09:00")
+    assert sched.loc[launch_date, "night_close"] == sh(f"{launch_date} 09:00")
+    assert sched.loc[first_trading_day, "market_open"] == sh(f"{launch_date} 21:00")
+
+
+def test_first_base_metals_night_closes_on_saturday() -> None:
+    sched = SHFEBaseMetalsCalendar().schedule("2013-12-23", "2013-12-23")
+    assert sched.loc["2013-12-23", "night_close"] == sh("2013-12-21 01:00")
 
 
 def test_schedule_tz_argument():

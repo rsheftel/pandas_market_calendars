@@ -126,7 +126,7 @@ class ChinaFuturesNightSessionCalendar(ChinaFuturesBaseCalendar, ABC):
     ``night_close`` is conformed to the 09:00 open.
     """
 
-    night_from: str = "2013-07-05"
+    night_from: str = SHFE_PRECIOUS_METALS_NIGHT_FROM
     night_close_time: time = time(1)
     night_close_offset: int = 0
 
