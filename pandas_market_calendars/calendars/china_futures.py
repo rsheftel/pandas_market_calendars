@@ -266,15 +266,17 @@ class CFFEXExchangeCalendar(ChinaFuturesBaseCalendar):
     """
     China Financial Futures Exchange, equity index futures and options (IF, IH, IC, IM):
     09:30-11:30, 13:00-15:00 Beijing time, no night session.
+    Before 2016, index futures opened at 09:15 and closed at 15:15.
     http://www.cffex.com.cn/
     """
 
     aliases = ["CFFEX", "CFFEX_Equity", "CFFEX_IF", "CFFEX_IH", "CFFEX_IC", "CFFEX_IM"]
+    # https://futures.pingan.com/pinganqihuogonggao/1451372445640.shtml
     regular_market_times = {
-        "market_open": ((None, time(9, 30)),),
+        "market_open": ((None, time(9, 15)), ("2016-01-01", time(9, 30))),
         "break_start": ((None, time(11, 30)),),
         "break_end": ((None, time(13)),),
-        "market_close": ((None, time(15)),),
+        "market_close": ((None, time(15, 15)), ("2016-01-01", time(15))),
     }
 
     @property
@@ -290,11 +292,14 @@ class CFFEXBondExchangeCalendar(CFFEXExchangeCalendar):
     """
     China Financial Futures Exchange, treasury bond futures (TS, TF, T, TL):
     09:30-11:30, 13:00-15:15 Beijing time, no night session.
+    The open moved from 09:15 to 09:30 on July 20, 2020.
     """
 
     aliases = ["CFFEX_Bond", "CFFEX_TS", "CFFEX_TF", "CFFEX_T", "CFFEX_TL"]
+    # https://jrj.sh.gov.cn/SC212/20200721/1712c32ebd67488baf5070023fd0b6b0.html
     regular_market_times = {
         **CFFEXExchangeCalendar.regular_market_times,
+        "market_open": ((None, time(9, 15)), ("2020-07-20", time(9, 30))),
         "market_close": ((None, time(15, 15)),),
     }
 
