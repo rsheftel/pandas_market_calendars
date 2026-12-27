@@ -1184,6 +1184,28 @@ def test_date_range_closed_masked_split_ends_at_midnight_on_dst_change_day():
     assert pd.Timestamp("2026-11-02 00:00", tz=tz) in result
 
 
+def test_date_range_periods_warns_when_no_interval_fits():
+    cal = mcal.get_calendar("NYSE")
+    schedule = cal.schedule("2023-01-04", "2023-01-04", tz=cal.tz)
+
+    # end is in the first interval of the only session
+    for closed in ("left", "both"):
+        with pytest.warns(InsufficientScheduleWarning, match="Schedule starts at: 2023-01-04"):
+            actual = mcal.date_range(schedule, "1h", closed, True, end="2023-01-04 10:00", periods=3)
+        assert_index_equal(actual, pd.DatetimeIndex(["2023-01-04 09:30"], tz=cal.tz))
+
+    # start is in the last interval of the only session
+    with pytest.warns(InsufficientScheduleWarning, match="Schedule ends at: 2023-01-04"):
+        actual = mcal.date_range(schedule, "1h", start="2023-01-04 15:45", periods=3)
+    assert_index_equal(actual, pd.DatetimeIndex(["2023-01-04 16:00"], tz=cal.tz))
+
+    # Extending the schedule as the warning asks returns all of the periods
+    schedule = cal.schedule("2022-12-27", "2023-01-04", tz=cal.tz)
+    actual = mcal.date_range(schedule, "1h", "left", True, end="2023-01-04 10:00", periods=3)
+    expected = pd.DatetimeIndex(["2023-01-03 15:30", "2023-01-03 16:00", "2023-01-04 09:30"], tz=cal.tz)
+    assert_index_equal(actual, expected)
+
+
 @pytest.mark.parametrize("tz", ["America/New_York", "Asia/Ulaanbaatar", "UTC"])
 def test_date_range_catch_periods_err(tz):
     cal = FakeETHCalendar()

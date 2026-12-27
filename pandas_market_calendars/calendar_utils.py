@@ -765,8 +765,8 @@ def _course_trim_to_period_count(num_bars: pd.Series, periods: int, reverse: boo
         # Insufficient Number of Periods. Try to estimate an ending time from the data given.
         # delta = (end_date - start_date) / (cumulative # of periods) * (periods still needed) * fudge factor
         delta = abs(
-            # (end_date - start_date) / (cumulative # of periods)
-            ((_sum.index[-1] - _sum.index[0]) / _sum.iloc[-1])
+            # (end_date - start_date) / (cumulative # of periods), which is 0 when no interval fits before the end
+            ((_sum.index[-1] - _sum.index[0]) / max(_sum.iloc[-1], 1))
             * (periods - _sum.iloc[-1])  # (periods still needed)
             * 1.05  # (Fudge Factor for weekends/holidays)
         )
