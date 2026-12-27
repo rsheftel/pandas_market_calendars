@@ -830,6 +830,7 @@ def _calc_time_series(
         session_start = session_times.loc[session_times.index[0], "start"]
         start_aligned = session_start + (ceil((start - session_start) / timestep) * timestep)
         session_times.loc[session_times.index[0], "start"] = start_aligned
+    end_trimmed = False
     if end is not None and end < session_times.loc[session_times.index[-1], "end"]:
         # Align the end to the timestep grid of the last session, the one being trimmed.
         session_start = session_times.loc[session_times.index[-1], "start"]
@@ -840,8 +841,13 @@ def _calc_time_series(
             session_times = session_times.iloc[:-1]
             if len(session_times) == 0:
                 return pd.Series([])
+        else:
+            end_trimmed = True
 
     num_bars = _num_bars_ltf(session_times, timestep, closed)
+    if end_trimmed and closed == "left":
+        # With closed="left", _num_bars_ltf treats session end as exclusive; keep the in-session bar at end_aligned.
+        num_bars.iloc[-1] += 1
 
     if periods is not None:
         sessions_to_keep = _course_trim_to_period_count(num_bars, periods, end is not None)

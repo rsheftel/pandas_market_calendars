@@ -1085,6 +1085,61 @@ def test_date_range_drops_trimmed_session_without_timestamps():
     )
 
 
+def test_date_range_closed_left_preserves_end_aligned_bar():
+    cal = mcal.get_calendar("NYSE")
+    schedule = cal.schedule("2023-01-03", "2023-01-04", tz=cal.tz)
+
+    # Trimming the last session with closed="left" must keep the aligned bar <= end even when force_close is False/None
+    for force_close in (False, None):
+        full = mcal.date_range(schedule, "1h", closed="left", force_close=force_close)
+        for end_str in ("2023-01-04 10:00", "2023-01-04 11:30", "2023-01-04 11:45", "2023-01-04 15:45"):
+            end_ts = pd.Timestamp(end_str, tz=cal.tz)
+            actual = mcal.date_range(schedule, "1h", closed="left", force_close=force_close, end=end_ts)
+            assert_index_equal(actual, full[full <= end_ts])
+
+        # Single-bar slice when both start and end trim the same session
+        single = mcal.date_range(
+            schedule, "1h", closed="left", force_close=force_close, start="2023-01-04 10:00", end="2023-01-04 10:30"
+        )
+        assert_index_equal(single, pd.DatetimeIndex(["2023-01-04 10:30"], tz=cal.tz))
+
+        # Periods counting backwards from a trimmed end include the aligned bar
+        by_periods = mcal.date_range(
+            schedule, "1h", closed="left", force_close=force_close, end="2023-01-04 11:30", periods=2
+        )
+        assert_index_equal(by_periods, pd.DatetimeIndex(["2023-01-04 10:30", "2023-01-04 11:30"], tz=cal.tz))
+
+    # Single-day schedule with end inside the first interval and periods=1 keeps the open bar without warning/error
+    single_day = schedule.iloc[-1:]
+    for force_close in (True, False, None):
+        actual = mcal.date_range(
+            single_day, "1h", closed="left", force_close=force_close, end="2023-01-04 10:00", periods=1
+        )
+        assert_index_equal(actual, pd.DatetimeIndex(["2023-01-04 09:30"], tz=cal.tz))
+
+    # Evenly divisible session: end at exact market close still excludes close when force_close is False/None
+    even_schedule = pd.DataFrame(
+        {
+            "market_open": [pd.Timestamp("2023-01-04 09:30", tz=cal.tz)],
+            "market_close": [pd.Timestamp("2023-01-04 15:30", tz=cal.tz)],
+        },
+        index=pd.DatetimeIndex(["2023-01-04"]),
+    )
+    expected_even = pd.DatetimeIndex(
+        [f"2023-01-04 {h:02d}:30" for h in range(9, 15)],
+        tz=cal.tz,
+    )
+    for force_close in (False, None):
+        assert_index_equal(
+            mcal.date_range(even_schedule, "1h", closed="left", force_close=force_close, end="2023-01-04 15:30"),
+            expected_even,
+        )
+        assert_index_equal(
+            mcal.date_range(even_schedule, "1h", closed="left", force_close=force_close, end="2023-01-04 15:29"),
+            expected_even,
+        )
+
+
 @pytest.mark.parametrize("day,last_label", [("2026-11-01", "2026-11-02 00:00"), ("2026-03-08", "2026-03-09 00:00")])
 @pytest.mark.parametrize("session", ["closed", "closed_masked"])
 def test_date_range_closed_ends_at_midnight_on_dst_change_day(day, last_label, session):
