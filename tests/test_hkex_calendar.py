@@ -2,6 +2,7 @@ import datetime
 from zoneinfo import ZoneInfo
 
 import pandas as pd
+import pytest
 
 from pandas_market_calendars.calendars.hkex import HKEXExchangeCalendar
 
@@ -72,6 +73,25 @@ def test_typhoon_closures():
         assert pd.Timestamp(date, tz="UTC") not in trading_days
     for date in ["2020-10-12", "2020-10-14", "2021-10-12", "2021-10-15", "2024-09-05", "2024-09-09"]:
         assert pd.Timestamp(date, tz="UTC") in trading_days
+
+
+@pytest.mark.parametrize(
+    "date, expected",
+    [
+        ("2019-07-31", ("09:30", "12:00", "13:00", "13:55")),
+        ("2020-08-19", ("13:30", "13:30", "13:30", "16:00")),
+        ("2021-06-28", ("13:30", "13:30", "13:30", "16:00")),
+        ("2022-08-25", ("13:00", "13:00", "13:00", "16:00")),
+        ("2022-11-02", ("09:30", "12:00", "13:00", "13:55")),
+        ("2023-10-09", ("14:00", "14:00", "14:00", "16:00")),
+        ("2023-10-10", ("09:30", "12:00", "13:00", "16:00")),
+    ],
+)
+def test_severe_weather_hours(date, expected):
+    schedule = HKEXExchangeCalendar().schedule(date, date, tz="Asia/Hong_Kong")
+    # On afternoon-only days both ends of the lunch break move to the open.
+    times = schedule.loc[date, ["market_open", "break_start", "break_end", "market_close"]]
+    assert tuple(times.dt.strftime("%H:%M")) == expected
 
 
 def test_hkex_closes_at_lunch():

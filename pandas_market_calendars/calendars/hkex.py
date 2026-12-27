@@ -498,6 +498,26 @@ class HKEXExchangeCalendar(MarketCalendar):
         return HKClosedDay
 
     @property
+    def special_opens_adhoc(self) -> list[Any]:
+        # Afternoon-only securities trading after typhoon or black rainstorm warnings.
+        return [
+            # https://www.hkex.com.hk/News/Market-Communications/2022/2208252news
+            (time(13), [Timestamp("2022-08-25", tz="UTC")]),
+            # https://www.hkex.com.hk/News/Market-Communications/2020/2008192news
+            # https://www.hkex.com.hk/News/Market-Communications/2021/2106283news
+            (time(13, 30), [Timestamp("2020-08-19", tz="UTC"), Timestamp("2021-06-28", tz="UTC")]),
+            # https://www.hkex.com.hk/News/Market-Communications/2023/2310092news
+            (time(14), [Timestamp("2023-10-09", tz="UTC")]),
+        ]
+
+    @property
+    def special_closes_adhoc(self) -> list[Any]:
+        # Typhoon Signal No. 8 during the afternoon session.
+        # https://www.hkex.com.hk/News/Market-Communications/2019/190731news
+        # https://www.hkex.com.hk/News/Market-Communications/2022/221102news
+        return [(time(13, 55), [Timestamp("2019-07-31", tz="UTC"), Timestamp("2022-11-02", tz="UTC")])]
+
+    @property
     def special_closes(self) -> list[Any]:
         return [
             (
