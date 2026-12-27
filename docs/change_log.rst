@@ -3,6 +3,7 @@ Change Log
 
 5.7.4 (12/25/2026)
 ~~~~~~~~~~~~~~~~~~
+- Fixed HKEX using the Asia/Shanghai time zone instead of Asia/Hong_Kong, which put its sessions an hour off in UTC in the summers of 1986 to 1991, when only mainland China was on daylight saving time, and in the years before 1980 when only Hong Kong was (PR #614)
 - Restored the historical night closes of the DCE and CZCE futures calendars, which had applied the current 23:00 close to their whole history: DCE closes at 02:30 before 2015-05-11 and at 23:30 until 2019-04-01, and CZCE closes at 23:30 until 2019-12-12 (PR #609)
 - Fixed the first night session of the China futures calendars (SHFE, DCE, CZCE and INE) opening on the evening before night trading began, by moving each night session start date to the first trading date it applies to, such as 2013-12-23 for SHFE base metals (PR #608)
 - Restored the historical CFFEX futures regular trading hours: CFFEX_IF (and the other index futures) opens at 9:15 and closes at 15:15 before 2016-01-01, and CFFEX_T opens at 9:15 before 2020-07-20 (PR #605)
@@ -13,7 +14,6 @@ Change Log
 - Fixed CME_Equity closing at 12:00 instead of 12:15 on Black Friday, Christmas Eve and July 3 (when July 4th is a Tuesday to Friday), and showing no session on the National Days of Mourning of 2004-06-11, 2007-01-02, 2018-12-05 and 2025-01-09, and fixed CME_Rate having no early close at 12:00 on Juneteenth from 2022 and no session on 2025-01-09, when it closed at 12:15 (PR #592)
 - Opened TASE at 9:45 before 2020-02-02, when the open moved to 10:00 (PR #589)
 - Added the TASE holidays from 2005 to 2018, including the Knesset election days of 2013-01-22 and 2015-03-17 and the municipal election day of 2018-10-30 (PR #590)
-- Fixed HKEX using the Asia/Shanghai time zone instead of Asia/Hong_Kong, which put its sessions an hour off in UTC in the summers of 1986 to 1991, when only mainland China was on daylight saving time, and in the years before 1980 when only Hong Kong was (PR #614)
 
 5.7.3 (12/25/2026)
 ~~~~~~~~~~~~~~~~~~
