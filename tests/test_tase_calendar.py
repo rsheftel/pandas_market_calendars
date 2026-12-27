@@ -296,3 +296,19 @@ def test_tase_holidays_before_2019():
     closed = all_weekdays.difference(sessions)
     assert len(closed) == 213
     assert closed.year.value_counts().between(12, 17).all()
+
+
+def test_tase_date_range_htf_uses_the_trading_week_of_each_date():
+    tase = mcal.get_calendar("TASE")
+
+    # Sunday-Thursday before, Monday-Friday after the change of the trading week on 2026-01-05, and across it
+    for start, end in (("2024-06-02", "2024-06-14"), ("2026-02-01", "2026-02-13"), ("2025-12-28", "2026-01-12")):
+        expected = tase.valid_days(start, end, tz=None)
+        assert_index_equal(tase.date_range_htf("1D", start, end), expected, exact=False, check_names=False)
+        assert tase.date_range_htf("2D", start, end).tolist() == expected[::2].tolist()
+        assert tase.date_range_htf("1D", start, periods=len(expected)).tolist() == expected.tolist()
+        assert tase.date_range_htf("1D", end=end, periods=len(expected)).tolist() == expected.tolist()
+
+    # The last trading day of the week changed from Thursday to Friday
+    actual = tase.date_range_htf("1W", "2025-12-21", "2026-01-17", day_anchor="SAT")
+    assert actual.tolist() == [pd.Timestamp(day) for day in ("2025-12-25", "2026-01-01", "2026-01-09", "2026-01-16")]

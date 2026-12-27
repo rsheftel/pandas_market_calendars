@@ -82,3 +82,19 @@ def test_xtae_valid_days_accepts_tz_aware_dates():
     for start, end in (("2025-12-01", "2025-12-12"), ("2025-12-28", "2026-01-12"), ("2026-02-01", "2026-02-13")):
         actual = xtae.valid_days(pd.Timestamp(start, tz=xtae.tz), pd.Timestamp(end, tz=xtae.tz), tz=xtae.tz)
         assert_index_equal(actual.tz_localize(None), xtae.valid_days(start, end, tz=None))
+
+
+def test_xtae_date_range_htf_uses_the_trading_week_of_each_date():
+    xtae = mcal.get_calendar("XTAE")
+
+    # Sunday-Thursday before, Monday-Friday after the change of the trading week on 2026-01-05, and across it
+    for start, end in (("2024-06-02", "2024-06-14"), ("2026-02-01", "2026-02-13"), ("2025-12-28", "2026-01-12")):
+        expected = xtae.valid_days(start, end, tz=None)
+        assert_index_equal(xtae.date_range_htf("1D", start, end), expected, exact=False, check_names=False)
+        assert xtae.date_range_htf("2D", start, end).tolist() == expected[::2].tolist()
+        assert xtae.date_range_htf("1D", start, periods=len(expected)).tolist() == expected.tolist()
+        assert xtae.date_range_htf("1D", end=end, periods=len(expected)).tolist() == expected.tolist()
+
+    # The last trading day of the week changed from Thursday to Friday
+    actual = xtae.date_range_htf("1W", "2025-12-21", "2026-01-17", day_anchor="SAT")
+    assert actual.tolist() == [pd.Timestamp(day) for day in ("2025-12-25", "2026-01-01", "2026-01-09", "2026-01-16")]
