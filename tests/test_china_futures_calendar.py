@@ -273,6 +273,44 @@ def test_first_night_session(calendar_name: str, launch_date: str, first_trading
     assert sched.loc[first_trading_day, "market_open"] == sh(f"{launch_date} 21:00")
 
 
+@pytest.mark.parametrize(
+    "calendar_name, trading_date, expected_close",
+    [
+        ("DCE_P", "2014-07-07", "2014-07-05 02:30"),  # Friday evening into Saturday
+        ("DCE_P", "2015-05-04", "2015-05-04 09:00"),  # No night after Labour Day
+        ("DCE_P", "2015-05-08", "2015-05-08 02:30"),
+        ("DCE_P", "2015-05-11", "2015-05-08 23:30"),  # New hours start on Friday
+        ("DCE_P", "2019-03-29", "2019-03-28 23:30"),
+        ("DCE_P", "2019-04-01", "2019-03-29 23:00"),
+        ("CZCE_SR", "2014-12-15", "2014-12-12 23:30"),
+        ("CZCE_SR", "2019-12-11", "2019-12-10 23:30"),
+        ("CZCE_SR", "2019-12-12", "2019-12-11 23:00"),
+        ("CZCE_SR", "2019-12-16", "2019-12-13 23:00"),
+    ],
+)
+def test_historical_night_close(calendar_name: str, trading_date: str, expected_close: str) -> None:
+    sched = mcal.get_calendar(calendar_name).schedule(trading_date, trading_date)
+    assert sched.loc[trading_date, "night_close"] == sh(expected_close)
+
+
+def test_dce_is_open_after_midnight_before_the_2015_change() -> None:
+    cal = DCENightCalendar()
+    sched = cal.schedule("2015-05-08", "2015-05-12")
+    assert cal.open_at_time(sched, sh("2015-05-08 02:29"))
+    assert not cal.open_at_time(sched, sh("2015-05-08 02:30"))
+    assert cal.open_at_time(sched, sh("2015-05-08 23:29"))
+    assert not cal.open_at_time(sched, sh("2015-05-08 23:30"))
+
+
+def test_monday_uses_the_night_close_offset_in_effect() -> None:
+    cal = DCENightCalendar()
+    # A custom close after midnight can omit the default day offset (zero).
+    cal.change_time("night_close", ((None, datetime.time(22), -1), ("2019-04-01", datetime.time(1))))
+    sched = cal.schedule("2019-03-25", "2019-04-01")
+    assert sched.loc["2019-03-25", "night_close"] == sh("2019-03-22 22:00")
+    assert sched.loc["2019-04-01", "night_close"] == sh("2019-03-30 01:00")
+
+
 def test_first_base_metals_night_closes_on_saturday() -> None:
     sched = SHFEBaseMetalsCalendar().schedule("2013-12-23", "2013-12-23")
     assert sched.loc["2013-12-23", "night_close"] == sh("2013-12-21 01:00")

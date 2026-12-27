@@ -10,7 +10,7 @@ What the futures exchanges add is the night session, which no stock-exchange cal
 * Night sessions start at 21:00 and belong to the NEXT trading day: Friday evening is part of
   Monday's trading day, and the evening before a holiday closure has no night session, so the first
   trading day after a holiday is day-session only. The closing time of the night session depends on
-  the product group (01:00, 02:30 or 23:00), hence one calendar per group.
+  the product group and date (01:00, 02:30, 23:00 or 23:30).
 
 Exchange-level calendars (``SHFE``, ``INE``, ``DCE``, ``CZCE``, ``GFEX``, ``CFFEX``, ``CFFEX_Bond``)
 describe the day session that every product of the exchange trades. Product-group calendars
@@ -59,7 +59,12 @@ COMMODITY_DAY_SESSION = {
 }
 
 
-def night_session_market_times(night_close: time, close_day_offset: int, night_from: str) -> dict:
+def night_session_market_times(
+    night_close: time,
+    close_day_offset: int,
+    night_from: str,
+    close_changes: tuple[tuple[str, time, int], ...] = (),
+) -> dict:
     """
     Market times of a product group with a night session: the trading day opens at 21:00 on the previous
     evening, pauses at the night close and continues with the common day session from 09:00.
@@ -68,11 +73,12 @@ def night_session_market_times(night_close: time, close_day_offset: int, night_f
     :param close_day_offset: day offset of ``night_close`` relative to the trading date (0 = same calendar
         day, e.g. 01:00; -1 = the previous evening, e.g. 23:00)
     :param night_from: first trading day that had a night session; earlier dates open at 09:00
+    :param close_changes: later changes as (first trading date, close time, day offset) in date order
     :return: ``regular_market_times`` dictionary
     """
     return {
         "market_open": ((None, time(9)), (night_from, time(21), -1)),
-        "night_close": ((None, time(9)), (night_from, night_close, close_day_offset)),
+        "night_close": ((None, time(9)), (night_from, night_close, close_day_offset), *close_changes),
         "day_open": ((None, time(9)),),
         **{k: v for k, v in COMMODITY_DAY_SESSION.items() if k != "market_open"},
     }
@@ -161,7 +167,17 @@ class ChinaFuturesNightSessionCalendar(ChinaFuturesBaseCalendar, ABC):
     @property
     def special_night_close_adhoc(self) -> list[Any]:
         _, mondays = self._night_session_dates()
-        return [((self.night_close_time, self.night_close_offset - 2), mondays)]
+        # Use the closing rule in force on each trading Monday, shifted two days
+        # back to Friday evening or Saturday morning. Take the newest dates first.
+        closes = []
+        for entry in reversed(self.regular_market_times["night_close"]):
+            start, close = entry[:2]
+            first = 0 if start is None else mondays.searchsorted(pd.Timestamp(start))
+            closes.append(((close, self._off(entry) - 2), mondays[first:]))
+            mondays = mondays[:first]
+            if mondays.empty:
+                break
+        return closes
 
 
 # --- Exchange-level day-session calendars ----------------------------------------------------------
@@ -433,10 +449,16 @@ class DCENightCalendar(ChinaFuturesNightSessionCalendar):
         "DCE_EB",
         "DCE_PG",
     ]
-    regular_market_times = night_session_market_times(time(23), -1, DCE_NIGHT_FROM)
     night_close_time = time(23)
     night_close_offset = -1
     night_from = DCE_NIGHT_FROM
+    # DCE notices 2015/114 and 2019/124 took effect on Friday evenings, May 8 and March 29.
+    regular_market_times = night_session_market_times(
+        time(2, 30),
+        0,
+        night_from,
+        close_changes=(("2015-05-11", time(23, 30), -1), ("2019-04-01", night_close_time, night_close_offset)),
+    )
 
     @property
     def name(self) -> str:
@@ -460,10 +482,13 @@ class CZCENightCalendar(ChinaFuturesNightSessionCalendar):
         "CZCE_PX",
         "CZCE_SH",
     ]
-    regular_market_times = night_session_market_times(time(23), -1, CZCE_NIGHT_FROM)
     night_close_time = time(23)
     night_close_offset = -1
     night_from = CZCE_NIGHT_FROM
+    # CZCE notice 2019/473 shortened the session starting on the evening of December 11.
+    regular_market_times = night_session_market_times(
+        time(23, 30), -1, night_from, close_changes=(("2019-12-12", night_close_time, night_close_offset),)
+    )
 
     @property
     def name(self) -> str:
