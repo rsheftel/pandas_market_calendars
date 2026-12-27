@@ -3,6 +3,7 @@ Change Log
 
 5.7.4 (12/25/2026)
 ~~~~~~~~~~~~~~~~~~
+- Restored the historical night closes of the DCE and CZCE futures calendars, which had applied the current 23:00 close to their whole history: DCE closes at 02:30 before 2015-05-11 and at 23:30 until 2019-04-01, and CZCE closes at 23:30 until 2019-12-12 (PR #609)
 - Fixed the first night session of the China futures calendars (SHFE, DCE, CZCE and INE) opening on the evening before night trading began, by moving each night session start date to the first trading date it applies to, such as 2013-12-23 for SHFE base metals (PR #608)
 - Restored the historical CFFEX futures regular trading hours: CFFEX_IF (and the other index futures) opens at 9:15 and closes at 15:15 before 2016-01-01, and CFFEX_T opens at 9:15 before 2020-07-20 (PR #605)
 - Added the 2027 holidays of XSHG, from the Shanghai Stock Exchange notice of 23 December 2026, and of XSES, from the Singapore Ministry of Manpower, which exchange_calendars does not have yet (PR #598)
