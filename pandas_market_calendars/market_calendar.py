@@ -728,7 +728,7 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
 
         cache_key = (market_time, start_date, end_date, filter_holidays)
         if cache_key in self._special_dates_cache:
-            return self._special_dates_cache[cache_key]
+            return self._special_dates_cache[cache_key].copy()
 
         calendars = self.get_special_times(market_time)
         ad_hoc = self.get_special_times_adhoc(market_time)
@@ -739,7 +739,7 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
             special = special[special.index.isin(valid)]  # some sources of special times don't exclude holidays
 
         self._special_dates_cache[cache_key] = special
-        return special
+        return special.copy()
 
     @staticmethod
     def _empty_schedule(market_times: Any, tz: Any) -> pd.DataFrame:
