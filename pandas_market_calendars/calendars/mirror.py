@@ -12,16 +12,31 @@ import pandas as pd
 from pandas.tseries.holiday import Holiday, next_monday
 from pandas.tseries.offsets import CustomBusinessDay
 
+from pandas_market_calendars.holidays.cn import all_holidays as cn_holidays
 from pandas_market_calendars.market_calendar import HolidayCalendar, MarketCalendar
 
 
 DAYMASKS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 MIRROR_HOLIDAY_START_DATES = {"XNYS": "1885-01-01"}
 
+# The holidays of XSHG and XSES in exchange_calendars 4.13.4 end in 2026. XSHG has the same days as the SSE calendar.
+# Singapore: https://www.mom.gov.sg/employment-practices/public-holidays
+#
 # exchange_calendars starts XTKS in 1997, so its equinox lists and special days start there too. These weekday
 # national holidays before 1997 come from the Cabinet Office list:
 # https://www8.cao.go.jp/chosei/shukujitsu/syukujitsu.csv
 MIRROR_ADHOC_HOLIDAYS = {
+    "XSHG": [day for day in cn_holidays if day.year >= 2027],
+    "XSES": [
+        pd.Timestamp("2027-01-01"),  # New Year's Day
+        pd.Timestamp("2027-02-08"),  # Chinese New Year, in lieu of Sunday
+        pd.Timestamp("2027-03-10"),  # Hari Raya Puasa
+        pd.Timestamp("2027-03-26"),  # Good Friday
+        pd.Timestamp("2027-05-17"),  # Hari Raya Haji
+        pd.Timestamp("2027-05-20"),  # Vesak Day
+        pd.Timestamp("2027-08-09"),  # National Day
+        pd.Timestamp("2027-10-28"),  # Deepavali
+    ],
     "XTKS": [
         pd.Timestamp("1990-03-21"),  # Vernal Equinox Day
         pd.Timestamp("1990-09-24"),  # substitute holiday, Autumnal Equinox Day fell on a Sunday
