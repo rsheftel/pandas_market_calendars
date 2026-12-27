@@ -195,6 +195,26 @@ def test_protected_dictionary(cal=None):
     with pytest.raises(TypeError):
         del cal.open_close_map["break_start"]
 
+    # nor mutate through other dict methods
+    for protected in (cal.regular_market_times, cal.open_close_map):
+        with pytest.raises(TypeError):
+            protected.update({"extra": time(12)})
+
+        with pytest.raises(TypeError):
+            protected.setdefault("extra", time(12))
+
+        with pytest.raises(TypeError):
+            protected.pop("market_open", None)
+
+        with pytest.raises(TypeError):
+            protected.popitem()
+
+        with pytest.raises(TypeError):
+            protected.clear()
+
+        with pytest.raises(TypeError):
+            protected |= {"extra": time(12)}
+
 
 def test_market_time_names():
     cal = FakeCalendar()

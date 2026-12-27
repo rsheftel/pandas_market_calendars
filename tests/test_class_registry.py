@@ -1,3 +1,4 @@
+import pickle
 from abc import ABCMeta, abstractmethod
 from datetime import time
 from pprint import pformat
@@ -188,6 +189,77 @@ def test_protected_dict():
 
     s = "ProtectedDict(\n" + pformat(dict(dct), sort_dicts=False) + "\n)"
     assert str(dct) == s
+
+
+def test_protected_dict_blocks_all_mutations():
+    dct = ProtectedDict({"a": 1, "b": 2})
+
+    # update (mapping, kwargs, and empty call)
+    with pytest.raises(TypeError):
+        dct.update({"c": 3})
+    with pytest.raises(TypeError):
+        dct.update(c=3)
+    with pytest.raises(TypeError):
+        dct.update()
+
+    # setdefault (existing and missing keys)
+    with pytest.raises(TypeError):
+        dct.setdefault("a", 99)
+    with pytest.raises(TypeError):
+        dct.setdefault("c", 3)
+
+    # pop (existing key and missing key with default)
+    with pytest.raises(TypeError):
+        dct.pop("a")
+    with pytest.raises(TypeError):
+        dct.pop("missing", None)
+
+    # popitem (non-empty and empty ProtectedDict)
+    with pytest.raises(TypeError):
+        dct.popitem()
+    with pytest.raises(TypeError):
+        ProtectedDict().popitem()
+
+    # clear (non-empty and empty ProtectedDict)
+    with pytest.raises(TypeError):
+        dct.clear()
+    with pytest.raises(TypeError):
+        ProtectedDict().clear()
+
+    # in-place union |=
+    with pytest.raises(TypeError):
+        dct |= {"c": 3}
+    with pytest.raises(TypeError):
+        dct |= [("c", 3)]
+
+    assert dict(dct) == {"a": 1, "b": 2}
+
+    # non-mutating union and copy still work, and copy stays protected
+    assert (dct | {"c": 3}) == {"a": 1, "b": 2, "c": 3}
+    assert dict(dct) == {"a": 1, "b": 2}
+
+    copied = dct.copy()
+    assert isinstance(copied, ProtectedDict)
+    with pytest.raises(TypeError):
+        copied.update({"c": 3})
+
+    # pickle round-trip preserves protection across protocols
+    for protocol in range(pickle.HIGHEST_PROTOCOL + 1):
+        restored = pickle.loads(pickle.dumps(dct, protocol=protocol))
+        assert isinstance(restored, ProtectedDict)
+        assert dict(restored) == {"a": 1, "b": 2}
+        with pytest.raises(TypeError):
+            restored.update({"c": 3})
+        with pytest.raises(TypeError):
+            restored.pop("a")
+        with pytest.raises(TypeError):
+            restored.popitem()
+        with pytest.raises(TypeError):
+            restored.clear()
+        with pytest.raises(TypeError):
+            restored.setdefault("c", 3)
+        with pytest.raises(TypeError):
+            restored |= {"c": 3}
 
 
 # if __name__ == '__main__':

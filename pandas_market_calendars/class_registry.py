@@ -69,6 +69,15 @@ class RegisteryMeta(type):
 
 
 class ProtectedDict(dict):
+    _SET_ERROR = (
+        "You cannot set a value directly, you can change regular_market_times "
+        "using .change_time, .add_time or .remove_time."
+    )
+    _DEL_ERROR = (
+        "You cannot delete an item directly. You can change regular_market_times "
+        "using .change_time, .add_time or .remove_time"
+    )
+
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         # __init__ is bypassed when unpickling, which causes __setitem__ to fail
@@ -85,19 +94,49 @@ class ProtectedDict(dict):
         if not hasattr(self, "_INIT_RAN_NORMALLY"):
             return self._set(key, value)
 
-        raise TypeError(
-            "You cannot set a value directly, you can change regular_market_times "
-            "using .change_time, .add_time or .remove_time."
-        )
+        raise TypeError(self._SET_ERROR)
 
     def __delitem__(self, key: Any) -> None:
         if not hasattr(self, "_INIT_RAN_NORMALLY"):
             return self._del(key)
 
-        raise TypeError(
-            "You cannot delete an item directly. You can change regular_market_times "
-            "using .change_time, .add_time or .remove_time"
-        )
+        raise TypeError(self._DEL_ERROR)
+
+    def clear(self) -> None:
+        if not hasattr(self, "_INIT_RAN_NORMALLY"):
+            return super().clear()
+
+        raise TypeError(self._DEL_ERROR)
+
+    def pop(self, *args: Any) -> Any:
+        if not hasattr(self, "_INIT_RAN_NORMALLY"):
+            return super().pop(*args)
+
+        raise TypeError(self._DEL_ERROR)
+
+    def popitem(self) -> tuple[Any, Any]:
+        if not hasattr(self, "_INIT_RAN_NORMALLY"):
+            return super().popitem()
+
+        raise TypeError(self._DEL_ERROR)
+
+    def setdefault(self, key: Any, default: Any = None) -> Any:
+        if not hasattr(self, "_INIT_RAN_NORMALLY"):
+            return super().setdefault(key, default)
+
+        raise TypeError(self._SET_ERROR)
+
+    def update(self, *args: Any, **kwargs: Any) -> None:
+        if not hasattr(self, "_INIT_RAN_NORMALLY"):
+            return super().update(*args, **kwargs)
+
+        raise TypeError(self._SET_ERROR)
+
+    def __ior__(self, other: Any) -> "ProtectedDict":
+        if not hasattr(self, "_INIT_RAN_NORMALLY"):
+            return super().__ior__(other)
+
+        raise TypeError(self._SET_ERROR)
 
     def __repr__(self) -> str:
         return self.__class__.__name__ + "(" + super().__repr__() + ")"
