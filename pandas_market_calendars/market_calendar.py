@@ -189,12 +189,20 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
     def market_times(self) -> list[str]:
         return self._market_times
 
-    def _prepare_regular_market_times(self) -> None:
+    def _prepare_regular_market_times(self, replaced_market_time: str | None = None) -> None:
         oc_map = self.open_close_map
         assert all(isinstance(x, bool) for x in oc_map.values()), "Values in open_close_map need to be True or False"
 
         regular = self.regular_market_times
-        discontinued = ProtectedDict()
+        existing_discontinued = getattr(self, "discontinued_market_times", {})
+        discontinued = ProtectedDict(
+            {
+                market_time: date
+                for market_time, date in existing_discontinued.items()
+                if market_time in regular and market_time != replaced_market_time
+            }
+        )
+        newly_discontinued = False
         regular_tds = {}
 
         for market_time, times in regular.items():
@@ -205,24 +213,22 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
 
             if times[-1][1] is None:
                 discontinued._set(market_time, times[-1][0])
+                newly_discontinued = True
                 times = times[:-1]
                 regular._set(market_time, times)
 
             regular_tds[market_time] = tuple((t[0], self._tdelta(t[1], self._off(t))) for t in times)
 
-        if discontinued:
-            self.discontinued_market_times = discontinued
-            # Only warn if this is not a customized instance which might have handled this already
-            if not self._customized_market_times:
-                warnings.warn(
-                    f"{list(discontinued.keys())} are discontinued, the dictionary"
-                    f" `.discontinued_market_times` has the dates on which these were discontinued."
-                    f" The times as of those dates are incorrect, use .remove_time(market_time)"
-                    f" to ignore a market_time.",
-                    stacklevel=2,
-                )
-        else:
-            self.discontinued_market_times = discontinued
+        self.discontinued_market_times = discontinued
+        if newly_discontinued and not self._customized_market_times:
+            # Only warn when newly discontinued times are detected on an uncustomized instance
+            warnings.warn(
+                f"{list(discontinued.keys())} are discontinued, the dictionary"
+                f" `.discontinued_market_times` has the dates on which these were discontinued."
+                f" The times as of those dates are incorrect, use .remove_time(market_time)"
+                f" to ignore a market_time.",
+                stacklevel=2,
+            )
 
         self.regular_market_times = regular
         self._regular_market_timedeltas = regular_tds
@@ -268,7 +274,7 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
         if not self.is_custom(market_time):
             self._customized_market_times.append(market_time)
 
-        self._prepare_regular_market_times()
+        self._prepare_regular_market_times(replaced_market_time=market_time)
 
     def change_time(self, market_time: str, times: Any, opens: Any = DEFAULT) -> None:
         """
