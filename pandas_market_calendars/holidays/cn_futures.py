@@ -26,12 +26,13 @@ NIGHT_SESSION_SUSPENDED_FROM = Timestamp("2020-02-03")
 NIGHT_SESSION_SUSPENDED_TO = Timestamp("2020-05-06")
 
 # First trading day with a night session, per product group (used as the cut-over date for the
-# regular market times, so earlier history is modelled as day-session only).
-SHFE_PRECIOUS_METALS_NIGHT_FROM = "2013-07-05"  # gold, silver
-SHFE_BASE_METALS_NIGHT_FROM = "2013-12-20"  # copper, aluminium, zinc, lead (later: nickel, tin, stainless, alumina)
-SHFE_INDUSTRIALS_NIGHT_FROM = "2014-12-26"  # rebar, hot-rolled coil, rubber, bitumen (fuel oil 2018, pulp 2018)
-DCE_NIGHT_FROM = "2014-07-04"
-CZCE_NIGHT_FROM = "2014-12-12"
-INE_CRUDE_NIGHT_FROM = "2018-03-26"  # product launch
-INE_INDUSTRIALS_NIGHT_FROM = "2019-08-12"  # TSR 20 rubber launch (low-sulphur fuel oil 2020-06-22)
-INE_COPPER_NIGHT_FROM = "2020-11-19"  # product launch
+# regular market times, so earlier history is modelled as day-session only). The 21:00 launch
+# belongs to the next trading day, e.g. Friday 2013-12-20 for the Monday 2013-12-23 session.
+SHFE_PRECIOUS_METALS_NIGHT_FROM = "2013-07-08"  # gold, silver
+SHFE_BASE_METALS_NIGHT_FROM = "2013-12-23"  # copper, aluminium, zinc, lead (later: nickel, tin, stainless, alumina)
+SHFE_INDUSTRIALS_NIGHT_FROM = "2014-12-29"  # rebar, hot-rolled coil, rubber, bitumen (fuel oil 2018, pulp 2018)
+DCE_NIGHT_FROM = "2014-07-07"
+CZCE_NIGHT_FROM = "2014-12-15"
+INE_CRUDE_NIGHT_FROM = "2018-03-27"  # crude oil launched 2018-03-26
+INE_INDUSTRIALS_NIGHT_FROM = "2019-08-13"  # TSR 20 launched 2019-08-12 (low-sulphur fuel oil 2020-06-22)
+INE_COPPER_NIGHT_FROM = "2020-11-20"  # copper launched 2020-11-19
