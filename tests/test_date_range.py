@@ -1184,6 +1184,21 @@ def test_date_range_closed_masked_split_ends_at_midnight_on_dst_change_day():
     assert pd.Timestamp("2026-11-02 00:00", tz=tz) in result
 
 
+@pytest.mark.parametrize("session", ["closed", "closed_masked"])
+def test_date_range_closed_merged_with_overnight_session(session: str) -> None:
+    # Sessions open at 17:00 on the previous day, so the Friday session starts on Thursday
+    cal = mcal.get_calendar("CME Globex Equity")
+    schedule = cal.schedule("2024-01-04", "2024-01-08", tz=cal.tz)
+
+    merged = mcal.date_range(schedule, "1h", session={"RTH", session})
+
+    # Every bar is a full hour, so merging the adjacent sessions makes no difference
+    assert_index_equal(merged, mcal.date_range(schedule, "1h", session={"RTH", session}, merge_adjacent=False))
+    # Friday is a trading day and is not masked, and the last trading day ends at midnight after its close
+    assert (merged.normalize() == pd.Timestamp("2024-01-05", tz=cal.tz)).sum() == 24
+    assert merged[-1] == pd.Timestamp("2024-01-09", tz=cal.tz)
+
+
 @pytest.mark.parametrize("tz", ["America/New_York", "Asia/Ulaanbaatar", "UTC"])
 def test_date_range_catch_periods_err(tz):
     cal = FakeETHCalendar()
