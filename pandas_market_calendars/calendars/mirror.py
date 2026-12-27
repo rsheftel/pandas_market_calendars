@@ -25,6 +25,8 @@ MIRROR_HOLIDAY_START_DATES = {"XNYS": "1885-01-01"}
 # exchange_calendars starts XTKS in 1997, so its equinox lists and special days start there too. These weekday
 # national holidays before 1997 come from the Cabinet Office list:
 # https://www8.cao.go.jp/chosei/shukujitsu/syukujitsu.csv
+#
+# XTAE: the election days without trading, with their sources in tase.py.
 MIRROR_ADHOC_HOLIDAYS = {
     "XSHG": [day for day in cn_holidays if day.year >= 2027],
     "XSES": [
@@ -84,6 +86,13 @@ MIRROR_ADHOC_HOLIDAYS = {
         pd.Timestamp("2021-11-19"),
         pd.Timestamp("2026-01-02"),
         pd.Timestamp("2026-06-22"),
+    ],
+    "XTAE": [
+        pd.Timestamp("2013-01-22"),  # Knesset election day
+        pd.Timestamp("2015-03-17"),  # Knesset election day
+        pd.Timestamp("2018-10-30"),  # Municipal election day
+        pd.Timestamp("2024-02-27"),  # Municipal election day
+        pd.Timestamp("2026-10-27"),  # Knesset election day
     ],
     "XLIT": [
         pd.Timestamp("2006-01-02"),
