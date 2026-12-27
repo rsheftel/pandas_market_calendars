@@ -38,6 +38,67 @@ MIRROR_ADHOC_HOLIDAYS = {
         pd.Timestamp("1996-03-20"),  # Vernal Equinox Day
         pd.Timestamp("1996-09-23"),  # Autumnal Equinox Day
     ],
+    # Riga and Vilnius also close on other weekdays, mostly to make a long weekend. exchange_calendars has a few of
+    # them for Riga, the rest since 2006 come from the exchange's list of trading holidays:
+    # https://nasdaqbaltic.com/statistics/en/calendar?filter=1&category=3&from=2006-01-01&to=2026-12-31
+    "XRIS": [
+        pd.Timestamp("2006-11-28"),
+        pd.Timestamp("2006-11-29"),
+        pd.Timestamp("2007-04-30"),
+        pd.Timestamp("2008-05-02"),
+        pd.Timestamp("2008-11-17"),
+        pd.Timestamp("2009-01-02"),
+        pd.Timestamp("2009-06-22"),
+        pd.Timestamp("2010-05-03"),
+        pd.Timestamp("2010-06-25"),
+        pd.Timestamp("2010-11-19"),
+        pd.Timestamp("2012-04-30"),
+        pd.Timestamp("2013-12-23"),
+        pd.Timestamp("2013-12-30"),
+        pd.Timestamp("2014-05-02"),
+        pd.Timestamp("2014-11-17"),
+        pd.Timestamp("2015-01-02"),
+        pd.Timestamp("2015-06-22"),
+        pd.Timestamp("2017-05-05"),
+        pd.Timestamp("2018-04-30"),
+        pd.Timestamp("2018-07-09"),
+        pd.Timestamp("2018-09-24"),
+        pd.Timestamp("2020-06-22"),
+        pd.Timestamp("2021-05-03"),
+        pd.Timestamp("2021-06-25"),
+        pd.Timestamp("2021-11-19"),
+        pd.Timestamp("2026-01-02"),
+        pd.Timestamp("2026-06-22"),
+    ],
+    "XLIT": [
+        pd.Timestamp("2006-01-02"),
+        pd.Timestamp("2006-02-17"),
+        pd.Timestamp("2006-03-13"),
+        pd.Timestamp("2006-04-18"),
+        pd.Timestamp("2006-05-08"),
+        pd.Timestamp("2006-06-26"),
+        pd.Timestamp("2006-07-07"),
+        pd.Timestamp("2006-08-14"),
+        pd.Timestamp("2007-03-12"),
+        pd.Timestamp("2007-04-10"),
+        pd.Timestamp("2007-04-30"),
+        pd.Timestamp("2007-05-07"),
+        pd.Timestamp("2007-06-25"),
+        pd.Timestamp("2008-02-18"),
+        pd.Timestamp("2008-03-10"),
+        pd.Timestamp("2008-03-25"),
+        pd.Timestamp("2008-05-02"),
+        pd.Timestamp("2008-05-05"),
+        pd.Timestamp("2008-06-23"),
+        pd.Timestamp("2008-07-07"),
+        pd.Timestamp("2008-11-03"),
+        pd.Timestamp("2009-01-02"),
+        pd.Timestamp("2010-02-15"),
+        pd.Timestamp("2010-03-12"),
+        pd.Timestamp("2010-06-25"),
+        pd.Timestamp("2010-07-05"),
+        pd.Timestamp("2011-10-31"),
+    ],
 }
 
 # Constitution Day is a Korean public holiday again from 2026, and exchange_calendars does not have it yet. When July 17
@@ -45,10 +106,15 @@ MIRROR_ADHOC_HOLIDAYS = {
 # holiday falls in July, so that is the Monday. Presidential Decree No. 36290, articles 2 and 3, and the KRX schedule:
 # https://www.law.go.kr/lsInfoP.do?lsiSeq=285779&viewCls=lsRvsDocInfoR
 # https://global.krx.co.kr/contents/GLB/05/0501/0501110000/GLB0501110000.jsp
+# The Nasdaq Baltic exchanges close on December 25 every year. exchange_calendars has that day only for 2023:
+# https://nasdaqbaltic.com/statistics/en/calendar?filter=1&category=3&from=2026-12-01&to=2026-12-31
 MIRROR_HOLIDAY_RULES = {
     "XKRX": [
         Holiday("Constitution Day", month=7, day=17, start_date="2026-01-01", observance=next_monday),
     ],
+    "XLIT": [Holiday("Christmas Day", month=12, day=25)],
+    "XRIS": [Holiday("Christmas Day", month=12, day=25)],
+    "XTAL": [Holiday("Christmas Day", month=12, day=25)],
 }
 
 # KRX opens and closes one hour late on the day of the college entrance exam (CSAT) and announces it a few weeks before.
