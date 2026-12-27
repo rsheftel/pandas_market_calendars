@@ -140,9 +140,11 @@ MIRROR_SPECIAL_CLOSES_ADHOC = {"XKRX": [(time(16, 30), ["2026-11-19"])]}
 
 
 # XTAE (Tel Aviv Stock Exchange) changed from Sun-Thu to Mon-Fri on Jan 5, 2026
-XTAE_TRANSITION_DATE = pd.Timestamp("2026-01-05")
-XTAE_WEEKMASK_OLD = "Sun Mon Tue Wed Thu"  # Before Jan 5, 2026
-XTAE_WEEKMASK_NEW = "Mon Tue Wed Thu Fri"  # From Jan 5, 2026
+# The new weekmask applies from Sunday, Jan 4 because the exchange was closed that day:
+# https://www.tase.co.il/he/content/about/tradingdays_change
+XTAE_TRANSITION_DATE = pd.Timestamp("2026-01-04")
+XTAE_WEEKMASK_OLD = "Sun Mon Tue Wed Thu"  # Before Jan 4, 2026
+XTAE_WEEKMASK_NEW = "Mon Tue Wed Thu Fri"  # From Jan 4, 2026
 
 
 class TradingCalendar(MarketCalendar):
@@ -369,8 +371,8 @@ class XTAEExchangeCalendar(TradingCalendar):
         """
         Get a DatetimeIndex of valid open business days, handling the XTAE weekmask transition.
 
-        Before Jan 5, 2026: Sunday-Thursday
-        From Jan 5, 2026: Monday-Friday
+        Before Jan 4, 2026: Sunday-Thursday
+        From Jan 4, 2026: Monday-Friday
 
         :param start_date: start date
         :param end_date: end date
