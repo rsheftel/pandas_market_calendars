@@ -3,6 +3,7 @@ Change Log
 
 5.7.4 (12/25/2026)
 ~~~~~~~~~~~~~~~~~~
+- Closed the Nasdaq Baltic calendars XTAL, XRIS and XLIT on Christmas Day, which exchange_calendars only had for 2023, and added the other weekday closures of Riga and Vilnius since 2006 that were missing (PR #597)
 - Updated the API reference to the current calendars and holidays module paths, so Sphinx can import them, and fixed old import lines in the usage and new market docs and the usage notebook (PR #596)
 - Added the Ho Chi Minh City Stock Exchange (HOSE, alias XSTC), open 9:00 to 14:45 Asia/Ho_Chi_Minh with a break from 11:30 to 13:00, with the holidays from 2015 to 2026 (PR #594)
 - Fixed CME_Equity closing at 12:00 instead of 12:15 on Black Friday, Christmas Eve and July 3 (when July 4th is a Tuesday to Friday), and showing no session on the National Days of Mourning of 2004-06-11, 2007-01-02, 2018-12-05 and 2025-01-09, and fixed CME_Rate having no early close at 12:00 on Juneteenth from 2022 and no session on 2025-01-09, when it closed at 12:15 (PR #592)
