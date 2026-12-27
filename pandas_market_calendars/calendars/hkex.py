@@ -426,9 +426,9 @@ class HKEXExchangeCalendar(MarketCalendar):
     """
     Exchange calendar for Hong Kong Stock Exchange
 
-    Open Time: 9:30 AM, Asia/Shanghai
-    LUNCH BREAK :facepalm: : 12:00 PM - 1:00 PM Asia/Shanghai
-    Close Time: 4:00 PM, Asia/Shanghai
+    Open Time: 9:30 AM, Asia/Hong_Kong
+    LUNCH BREAK :facepalm: : 12:00 PM - 1:00 PM Asia/Hong_Kong
+    Close Time: 4:00 PM, Asia/Hong_Kong
     """
 
     aliases = ["HKEX"]
@@ -452,7 +452,7 @@ class HKEXExchangeCalendar(MarketCalendar):
 
     @property
     def tz(self) -> Any:
-        return ZoneInfo("Asia/Shanghai")
+        return ZoneInfo("Asia/Hong_Kong")
 
     @property
     def regular_holidays(self) -> Any:
