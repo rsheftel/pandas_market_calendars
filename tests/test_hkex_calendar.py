@@ -7,7 +7,22 @@ from pandas_market_calendars.calendars.hkex import HKEXExchangeCalendar
 
 
 def test_time_zone():
-    assert HKEXExchangeCalendar().tz == ZoneInfo("Asia/Shanghai")
+    assert HKEXExchangeCalendar().tz == ZoneInfo("Asia/Hong_Kong")
+
+
+def test_no_mainland_daylight_saving_time():
+    # Mainland China (Asia/Shanghai) was on daylight saving time in the summers of 1986 to 1991, Hong Kong was not
+    schedule = HKEXExchangeCalendar().schedule("1990-01-02", "1990-07-03")
+    for day in ("1990-01-03", "1990-07-03"):
+        assert schedule.loc[day, "market_open"] == pd.Timestamp(f"{day} 02:00", tz="UTC")
+        assert schedule.loc[day, "market_close"] == pd.Timestamp(f"{day} 08:00", tz="UTC")
+
+
+def test_hong_kong_summer_time():
+    # Hong Kong itself was on summer time (UTC+9) until 1979, mainland China was not
+    schedule = HKEXExchangeCalendar().schedule("1976-01-05", "1976-07-06")
+    assert schedule.loc["1976-01-05", "market_open"] == pd.Timestamp("1976-01-05 02:00", tz="UTC")
+    assert schedule.loc["1976-07-05", "market_open"] == pd.Timestamp("1976-07-05 01:00", tz="UTC")
     assert HKEXExchangeCalendar().name == "HKEX"
 
 
