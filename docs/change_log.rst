@@ -3,6 +3,7 @@ Change Log
 
 5.7.4 (12/25/2026)
 ~~~~~~~~~~~~~~~~~~
+- Fixed the first night session of the China futures calendars (SHFE, DCE, CZCE and INE) opening on the evening before night trading began, by moving each night session start date to the first trading date it applies to, such as 2013-12-23 for SHFE base metals (PR #608)
 - Restored the historical CFFEX futures regular trading hours: CFFEX_IF (and the other index futures) opens at 9:15 and closes at 15:15 before 2016-01-01, and CFFEX_T opens at 9:15 before 2020-07-20 (PR #605)
 - Added the 2027 holidays of XSHG, from the Shanghai Stock Exchange notice of 23 December 2026, and of XSES, from the Singapore Ministry of Manpower, which exchange_calendars does not have yet (PR #598)
 - Closed the Nasdaq Baltic calendars XTAL, XRIS and XLIT on Christmas Day, which exchange_calendars only had for 2023, and added the other weekday closures of Riga and Vilnius since 2006 that were missing (PR #597)
