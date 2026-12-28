@@ -1700,6 +1700,23 @@ def test_adhoc_sessions():
     assert sched.loc["2023-11-13", "market_open"] == pd.Timestamp("2023-11-13 09:15", tz="Asia/Calcutta")
 
 
+@pytest.mark.parametrize(
+    "name, market_time, date, special",
+    [
+        ("BMF", "market_open", "2024-02-14", time(13, 1)),  # Ash Wednesday
+        ("NYSE", "market_close", "2024-07-03", time(13)),
+    ],
+)
+def test_schedule_single_column_with_special_time(name, market_time, date, special):
+    cal = get_calendar(name)
+    dates = pd.Timestamp(date) - pd.Timedelta("1D"), pd.Timestamp(date) + pd.Timedelta("7D")
+
+    schedule = cal.schedule(*dates, tz=cal.tz, market_times=[market_time])
+
+    assert schedule.loc[date, market_time].time() == special
+    assert_frame_equal(schedule, cal.schedule(*dates, tz=cal.tz)[[market_time]])
+
+
 if __name__ == "__main__":
     test_open_at_time()
     # test_ec_property()
