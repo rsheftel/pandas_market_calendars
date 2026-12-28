@@ -85,6 +85,8 @@ def test_trading_days_match_taifex_data() -> None:
     assert expected.difference(actual).strftime("%Y-%m-%d").tolist() == []
     assert len(actual) == 6107
     assert TAIFEXDayCalendar().valid_days(FIRST_DAY, LAST_DAY, tz=None).equals(actual)
+    # TWSE and TAIFEX index products share weekday closures throughout this period.
+    assert mcal.get_calendar("XTAI").valid_days(FIRST_DAY, LAST_DAY, tz=None).equals(actual)
 
 
 def test_saturday_sessions_are_not_trading_days() -> None:
@@ -197,8 +199,9 @@ def test_day_calendar_has_regular_session_only() -> None:
     assert cal.open_at_time(schedule, tpe("2026-10-27 22:00")) is False
 
 
-def test_closures_2026_and_2027() -> None:
-    cal = TAIFEXExchangeCalendar()
+@pytest.mark.parametrize("calendar_name", ["TAIFEX", "XTAI"])
+def test_closures_2026_and_2027(calendar_name: str) -> None:
+    cal = mcal.get_calendar(calendar_name)
 
     closed = {
         year: pd.bdate_range(f"{year}-01-01", f"{year}-12-31")
