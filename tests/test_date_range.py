@@ -1,4 +1,5 @@
 import datetime
+import warnings
 
 import pandas as pd
 import pytest
@@ -1182,6 +1183,132 @@ def test_date_range_closed_masked_split_ends_at_midnight_on_dst_change_day():
     result = mcal.date_range(schedule, "6h", closed="both", session="closed_masked")
 
     assert pd.Timestamp("2026-11-02 00:00", tz=tz) in result
+
+
+@pytest.mark.parametrize(
+    "cal_name, prev_day, dst_day, next_day",
+    [
+        ("BMF", "1997-10-03", "1997-10-06", "1997-10-07"),
+        ("TASE", "1990-03-22", "1990-03-25", "1990-03-26"),
+        ("TASE", "1991-03-21", "1991-03-24", "1991-03-25"),
+        ("XTAE", "1991-03-21", "1991-03-24", "1991-03-25"),
+    ],
+)
+def test_date_range_bounds_on_nonexistent_midnight_dst_days(
+    cal_name: str, prev_day: str, dst_day: str, next_day: str
+) -> None:
+    cal = mcal.get_calendar(cal_name)
+
+    # First schedule day skips midnight due to spring-forward DST
+    start_schedule = cal.schedule(dst_day, next_day, tz=cal.tz)
+    full_start = mcal.date_range(start_schedule, "1h", closed="left")
+    start_bound = pd.Timestamp(f"{dst_day} 11:00", tz=cal.tz)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", InsufficientScheduleWarning)
+        actual_start = mcal.date_range(start_schedule, "1h", closed="left", start=f"{dst_day} 11:00")
+    assert_index_equal(actual_start, full_start[full_start >= start_bound])
+
+    # Last schedule day skips midnight due to spring-forward DST
+    end_schedule = cal.schedule(prev_day, dst_day, tz=cal.tz)
+    full_end = mcal.date_range(end_schedule, "1h", closed="left")
+    end_bound = pd.Timestamp(f"{dst_day} 15:00", tz=cal.tz)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", InsufficientScheduleWarning)
+        actual_end = mcal.date_range(end_schedule, "1h", closed="left", end=f"{dst_day} 15:00")
+    assert_index_equal(actual_end, full_end[full_end <= end_bound])
+
+    # Out-of-range bounds that fall on the midnight-DST day warn without crashing on normalize()
+    next_only = cal.schedule(next_day, next_day, tz=cal.tz)
+    with pytest.warns(InsufficientScheduleWarning):
+        mcal.date_range(next_only, "1h", start=f"{dst_day} 11:00")
+
+    prev_only = cal.schedule(prev_day, prev_day, tz=cal.tz)
+    with pytest.warns(InsufficientScheduleWarning):
+        mcal.date_range(prev_only, "1h", end=f"{dst_day} 11:00")
+
+
+def test_date_range_bounds_on_ambiguous_midnight_dst_day() -> None:
+    # Asia/Jerusalem fell back at 01:00 -> 00:00 on 2001-09-24, making midnight ambiguous.
+    cal = mcal.get_calendar("TASE")
+
+    # Schedule starting on the ambiguous-midnight day
+    start_schedule = cal.schedule("2001-09-24", "2001-09-25", tz=cal.tz)
+    full_start = mcal.date_range(start_schedule, "1h", closed="left")
+    start_bound = pd.Timestamp("2001-09-24 11:00", tz=cal.tz)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", InsufficientScheduleWarning)
+        actual_start = mcal.date_range(start_schedule, "1h", closed="left", start="2001-09-24 11:00")
+        early_dst = mcal.date_range(
+            start_schedule, "1h", closed="left", start=pd.Timestamp("2001-09-24 00:30:00+03:00")
+        )
+    assert_index_equal(actual_start, full_start[full_start >= start_bound])
+    assert_index_equal(early_dst, full_start)
+
+    with pytest.warns(InsufficientScheduleWarning):
+        mcal.date_range(start_schedule, "1h", start="2001-09-23 23:30")
+
+    # Schedule ending on the ambiguous-midnight (25-hour) day
+    end_schedule = cal.schedule("2001-09-23", "2001-09-24", tz=cal.tz)
+    full_end = mcal.date_range(end_schedule, "1h", closed="left")
+    end_bound = pd.Timestamp("2001-09-24 15:00", tz=cal.tz)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", InsufficientScheduleWarning)
+        actual_end = mcal.date_range(end_schedule, "1h", closed="left", end="2001-09-24 15:00")
+        late_day = mcal.date_range(end_schedule, "1h", closed="left", end="2001-09-24 23:30")
+    assert_index_equal(actual_end, full_end[full_end <= end_bound])
+    assert_index_equal(late_day, full_end)
+
+    with pytest.warns(InsufficientScheduleWarning):
+        mcal.date_range(end_schedule, "1h", end="2001-09-25 00:30")
+
+    # Schedule ending the day before the ambiguous-midnight day (last_day + 1D has ambiguous midnight)
+    prev_only = cal.schedule("2001-09-23", "2001-09-23", tz=cal.tz)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", InsufficientScheduleWarning)
+        mcal.date_range(prev_only, "1h", end="2001-09-23 23:30")
+    with pytest.warns(InsufficientScheduleWarning):
+        mcal.date_range(prev_only, "1h", end="2001-09-24 11:00")
+
+
+def test_date_range_end_warning_boundary_on_dst_transition_days() -> None:
+    # Fall-back 25-hour day: end at 23:30 is still within the last schedule day and must not warn.
+    tz_ny = "America/New_York"
+    fall_back = pd.DataFrame(
+        {
+            "market_open": [pd.Timestamp("2026-11-01 09:30", tz=tz_ny)],
+            "market_close": [pd.Timestamp("2026-11-01 16:00", tz=tz_ny)],
+        },
+        index=pd.DatetimeIndex(["2026-11-01"]),
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", InsufficientScheduleWarning)
+        mcal.date_range(fall_back, "1h", end="2026-11-01 23:30")
+        mcal.date_range(fall_back, "1h", end="2026-11-02 00:00")
+    with pytest.warns(InsufficientScheduleWarning):
+        mcal.date_range(fall_back, "1h", end="2026-11-02 00:30")
+
+    # Spring-forward 23-hour day: end at next-day 00:30 is past next-day midnight and must warn.
+    spring_forward = pd.DataFrame(
+        {
+            "market_open": [pd.Timestamp("2026-03-08 09:30", tz=tz_ny)],
+            "market_close": [pd.Timestamp("2026-03-08 16:00", tz=tz_ny)],
+        },
+        index=pd.DatetimeIndex(["2026-03-08"]),
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", InsufficientScheduleWarning)
+        mcal.date_range(spring_forward, "1h", end="2026-03-09 00:00")
+    with pytest.warns(InsufficientScheduleWarning):
+        mcal.date_range(spring_forward, "1h", end="2026-03-09 00:30")
+
+    # Midnight spring-forward 23-hour day on BMF: upper bound is 1997-10-07 00:00, not 01:00.
+    bmf = mcal.get_calendar("BMF")
+    bmf_schedule = bmf.schedule("1997-10-06", "1997-10-06", tz=bmf.tz)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", InsufficientScheduleWarning)
+        mcal.date_range(bmf_schedule, "1h", end="1997-10-07 00:00")
+    with pytest.warns(InsufficientScheduleWarning):
+        mcal.date_range(bmf_schedule, "1h", end="1997-10-07 00:30")
 
 
 @pytest.mark.parametrize("tz", ["America/New_York", "Asia/Ulaanbaatar", "UTC"])
