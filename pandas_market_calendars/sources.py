@@ -202,7 +202,7 @@ CALENDAR_SOURCES: dict[str, tuple[Source, ...]] = {
     ),
     # endregion
     # region ---- CME Globex ----
-    "CME Globex Equity": (
+    "CME Globex Equities": (
         Source(
             name="CME Globex Equity Index Futures",
             url="https://www.cmegroup.com/markets/equities.html",
@@ -224,7 +224,7 @@ CALENDAR_SOURCES: dict[str, tuple[Source, ...]] = {
             covers="trading hours, product specs",
         ),
     ),
-    "CME Globex Cryptocurrencies": (
+    "CME Globex Crypto": (
         Source(
             name="CME Bitcoin Futures Contract Specs",
             url="https://www.cmegroup.com/markets/cryptocurrencies/bitcoin/bitcoin.contractSpecs.html",
@@ -279,7 +279,7 @@ CALENDAR_SOURCES: dict[str, tuple[Source, ...]] = {
             notes="PDF may be outdated; check main FX page for current info",
         ),
     ),
-    "CMEGlobex_Grains": (
+    "CMEGlobex_GrainsAndOilseeds": (
         Source(
             name="CME Group Grain and Oilseed Products",
             url="https://www.cmegroup.com/trading/agricultural/grain-and-oilseed.html",
@@ -704,6 +704,15 @@ CALENDAR_SOURCES: dict[str, tuple[Source, ...]] = {
     ),
     # endregion
 }
+
+# Backward-compatible alias keys for entries previously keyed under calendar aliases
+CALENDAR_SOURCES.update(
+    {
+        "CME Globex Equity": CALENDAR_SOURCES["CME Globex Equities"],
+        "CME Globex Cryptocurrencies": CALENDAR_SOURCES["CME Globex Crypto"],
+        "CMEGlobex_Grains": CALENDAR_SOURCES["CMEGlobex_GrainsAndOilseeds"],
+    }
+)
 
 # Default source for calendars mirrored from exchange_calendars
 _EXCHANGE_CALENDARS_SOURCE = (

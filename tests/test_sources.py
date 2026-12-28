@@ -133,3 +133,34 @@ def test_source_notes_optional():
         for source in sources:
             # Should be able to access notes without error
             _ = source.notes
+
+
+def test_cme_globex_calendar_sources_canonical_names():
+    # CME Globex calendars whose canonical .name differs from legacy CALENDAR_SOURCES aliases
+    cases = [
+        ("CME Globex Equity", "CME Globex Equities", "CME Globex Equity"),
+        ("CME Globex Crypto", "CME Globex Crypto", "CME Globex Cryptocurrencies"),
+        ("CME Globex Cryptocurrencies", "CME Globex Crypto", "CME Globex Cryptocurrencies"),
+        ("CMEGlobex_Grains", "CMEGlobex_GrainsAndOilseeds", "CMEGlobex_Grains"),
+        ("CMEGlobex_Oilseeds", "CMEGlobex_GrainsAndOilseeds", "CMEGlobex_Grains"),
+    ]
+    for calendar_key, canonical_name, legacy_alias in cases:
+        cal = mcal.get_calendar(calendar_key)
+        assert cal.name == canonical_name
+        assert len(cal.sources) > 0
+        assert all(isinstance(s, Source) for s in cal.sources)
+        assert cal.sources == get_sources(canonical_name)
+        # Backward compatibility for callers passing legacy alias strings
+        assert get_sources(legacy_alias) == cal.sources
+        assert CALENDAR_SOURCES[legacy_alias] == CALENDAR_SOURCES[canonical_name]
+
+
+def test_calendar_sources_keys_resolve_via_calendar_property():
+    # Every registered calendar key in CALENDAR_SOURCES should return non-empty .sources
+    registered = set(mcal.get_calendar_names())
+    for cal_name in CALENDAR_SOURCES:
+        if cal_name in registered:
+            cal = mcal.get_calendar(cal_name)
+            assert len(cal.sources) > 0, (
+                f"{cal_name!r} resolves to {cal.name!r}, which has no entry in CALENDAR_SOURCES"
+            )
