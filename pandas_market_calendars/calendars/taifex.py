@@ -17,11 +17,11 @@ is that of TX; products that joined the after-hours session later (TE in 2018, T
 
 Not covered: products with other hours (FX and gold futures 08:45-16:15, stock futures and options, TOPIX futures
 08:00-16:15, all with after-hours from 17:25), the 13:30 close of an expiring contract on its last trading day, and
-Saturday sessions. TAIFEX traded on Saturdays until 2000 and on Saturday make-up workdays until 2018-12-22; a
-Monday-Friday weekmask cannot express those days (issue #480), so they are missing from the calendar.
+the Saturday sessions before 2001.
 
 Closures are TWSE's: the XTAI rules from exchange_calendars plus ``TAIFEX_ADHOC_CLOSURES``. Trading days and
-after-hours sessions match TAIFEX's daily TX data from 2002-01-01 to 2026-11-26, apart from the Saturday sessions.
+after-hours sessions match TAIFEX's daily TX data from 2002-01-01 to 2026-11-26, including the make-up Saturdays on
+which both exchanges traded until 2018-12-22 (``SATURDAY_SESSIONS``).
 Before 2002 the XTAI closures differ from TAIFEX's on a few days.
 
 Sources: TAIFEX contract specifications (https://www.taifex.com.tw/enl/eng2/tX), after-hours trading
@@ -89,6 +89,10 @@ class TAIFEXDayCalendar(MarketCalendar):
     @property
     def adhoc_holidays(self) -> list[Any]:
         return [*self._xtai().adhoc_holidays, *TAIFEX_ADHOC_CLOSURES]
+
+    @property
+    def adhoc_sessions(self) -> list[Any]:
+        return self._xtai().adhoc_sessions
 
 
 class TAIFEXExchangeCalendar(TAIFEXDayCalendar):
