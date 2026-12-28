@@ -286,6 +286,75 @@ def test_special_dates():
     ]
 
 
+def test_special_dates_cache_invalidated_on_market_time_changes():
+    class _TstDynamicSpecialCalendar(MarketCalendar):
+        regular_market_times = {
+            "market_open": ((None, time(9, 30)),),
+            "break_end": ((None, time(13, 0)),),
+            "market_close": ((None, time(16, 0)),),
+        }
+
+        @property
+        def name(self):
+            return "_TstDynamicSpecial"
+
+        @property
+        def tz(self):
+            return ZoneInfo("UTC")
+
+        @property
+        def special_closes_adhoc(self):
+            if "custom_early" in self.regular_market_times:
+                return [("custom_early", ["2024-01-03"])]
+            return [("break_end", ["2024-01-03"])]
+
+    try:
+        cal = _TstDynamicSpecialCalendar()
+
+        # Populate cache via special_dates and verify initial value
+        initial = cal.special_dates("market_close", "2024-01-01", "2024-01-05")
+        assert initial.astype(str).tolist() == ["2024-01-03 13:00:00+00:00"]
+        assert len(cal._special_dates_cache) == 1
+
+        # change_time invalidates cached special dates (including downstream schedule / get_time_on)
+        cal.change_time("break_end", time(14, 30))
+        assert cal._special_dates_cache == {}
+        after_change = cal.special_dates("market_close", "2024-01-01", "2024-01-05")
+        assert after_change.astype(str).tolist() == ["2024-01-03 14:30:00+00:00"]
+        assert cal.get_time_on("market_close", "2024-01-03") == time(14, 30, tzinfo=ZoneInfo("UTC"))
+
+        # add_time invalidates cached special dates
+        cal.add_time("custom_early", time(12, 15))
+        assert cal._special_dates_cache == {}
+        after_add = cal.special_dates("market_close", "2024-01-01", "2024-01-05")
+        assert after_add.astype(str).tolist() == ["2024-01-03 12:15:00+00:00"]
+        sched_after_add = cal.schedule("2024-01-02", "2024-01-04")
+        assert sched_after_add.loc["2024-01-03", "market_close"] == pd.Timestamp("2024-01-03 12:15:00+00:00")
+
+        # remove_time invalidates cached special dates
+        cal.remove_time("custom_early")
+        assert cal._special_dates_cache == {}
+        after_remove = cal.special_dates("market_close", "2024-01-01", "2024-01-05")
+        assert after_remove.astype(str).tolist() == ["2024-01-03 14:30:00+00:00"]
+
+        # Removing the referenced market_time must not serve stale cached timestamps
+        cal.remove_time("break_end")
+        assert cal._special_dates_cache == {}
+        with pytest.raises(KeyError):
+            cal.special_dates("market_close", "2024-01-01", "2024-01-05")
+
+        # Dict-style __setitem__ / __delitem__ also invalidate the cache
+        cal["custom_early"] = time(11, 45)
+        assert cal._special_dates_cache == {}
+        assert cal.special_dates("market_close", "2024-01-01", "2024-01-05").astype(str).tolist() == [
+            "2024-01-03 11:45:00+00:00"
+        ]
+        del cal["custom_early"]
+        assert cal._special_dates_cache == {}
+    finally:
+        MarketCalendar._regmeta_class_registry.pop("_TstDynamicSpecialCalendar", None)
+
+
 def test_change_add_remove_time():
     cal = FakeCalendar()
 
