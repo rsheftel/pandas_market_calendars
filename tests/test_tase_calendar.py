@@ -55,6 +55,45 @@ def test_tase_valid_days_across_transition_in_any_time_zone():
         assert_index_equal(tase.valid_days("2025-12-28", "2026-01-12", tz=tz).tz_localize(None), expected)
 
 
+def test_tase_valid_days_normalizes_crossover_and_tz_none():
+    tase = mcal.get_calendar("TASE")
+
+    # Non-midnight timestamps on the last Sunday session (2026-01-04) must not drop it
+    single_day = tase.valid_days("2026-01-04 12:00", "2026-01-04 18:00")
+    assert_index_equal(single_day, pd.DatetimeIndex(["2026-01-04"], tz="UTC"), check_freq=False)
+
+    across_crossover = tase.valid_days("2026-01-04 12:00", "2026-01-06 18:00")
+    assert_index_equal(
+        across_crossover,
+        pd.DatetimeIndex(["2026-01-04", "2026-01-05", "2026-01-06"], tz="UTC"),
+        check_freq=False,
+    )
+
+    ending_on_crossover = tase.valid_days("2026-01-01 12:00", "2026-01-04 18:00")
+    assert_index_equal(
+        ending_on_crossover,
+        pd.DatetimeIndex(["2026-01-01", "2026-01-04"], tz="UTC"),
+        check_freq=False,
+    )
+
+    # tz-aware inputs with tz=None keep wall-clock calendar dates instead of shifting via UTC
+    east_start = pd.Timestamp("2026-01-04 01:00", tz="Asia/Jerusalem")
+    east_end = pd.Timestamp("2026-01-06 01:00", tz="Asia/Jerusalem")
+    assert_index_equal(
+        tase.valid_days(east_start, east_end, tz=None),
+        pd.DatetimeIndex(["2026-01-04", "2026-01-05", "2026-01-06"]),
+        check_freq=False,
+    )
+
+    west_start = pd.Timestamp("2026-01-04 23:00", tz="America/New_York")
+    west_end = pd.Timestamp("2026-01-06 23:00", tz="America/New_York")
+    assert_index_equal(
+        tase.valid_days(west_start, west_end, tz=None),
+        pd.DatetimeIndex(["2026-01-04", "2026-01-05", "2026-01-06"]),
+        check_freq=False,
+    )
+
+
 def test_tase_friday_early_close():
     actual = mcal.get_calendar("TASE").schedule("2026-01-05", "2026-01-09")
 

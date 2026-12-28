@@ -147,6 +147,45 @@ def test_valid_days_tz_aware():
     assert_index_equal(actual, expected)
 
 
+def test_valid_days_normalizes_crossover_and_tz_none():
+    nyse = NYSEExchangeCalendar()
+
+    # Non-midnight timestamps on the 1952 crossover normalize to calendar dates before comparison
+    ending_on_crossover = nyse.valid_days("1952-09-26 12:00", "1952-09-29 18:00")
+    assert_index_equal(
+        ending_on_crossover,
+        nyse.valid_days("1952-09-26", "1952-09-29"),
+    )
+
+    on_crossover = nyse.valid_days("1952-09-29 12:00", "1952-09-29 18:00")
+    assert_index_equal(on_crossover, pd.DatetimeIndex(["1952-09-29"], tz="UTC"), check_freq=False)
+
+    # tz-aware inputs with tz=None keep wall-clock calendar dates instead of shifting via UTC
+    east_start = pd.Timestamp("2026-01-06 01:00", tz="Asia/Jerusalem")
+    east_end = pd.Timestamp("2026-01-07 01:00", tz="Asia/Jerusalem")
+    assert_index_equal(
+        nyse.valid_days(east_start, east_end, tz=None),
+        pd.DatetimeIndex(["2026-01-06", "2026-01-07"]),
+        check_freq=False,
+    )
+
+    west_start = pd.Timestamp("2026-01-06 23:00", tz="America/New_York")
+    west_end = pd.Timestamp("2026-01-07 23:00", tz="America/New_York")
+    assert_index_equal(
+        nyse.valid_days(west_start, west_end, tz=None),
+        pd.DatetimeIndex(["2026-01-06", "2026-01-07"]),
+        check_freq=False,
+    )
+
+    # Pre-1952 Saturday session with tz-aware input and tz=None does not shift to Friday
+    sat_tokyo = pd.Timestamp("1952-05-24 01:00", tz="Asia/Tokyo")
+    assert_index_equal(
+        nyse.valid_days(sat_tokyo, sat_tokyo, tz=None),
+        pd.DatetimeIndex(["1952-05-24"]),
+        check_freq=False,
+    )
+
+
 def test_holidays_rollback_uses_modern_weekmask():
     nyse = NYSEExchangeCalendar()
 
