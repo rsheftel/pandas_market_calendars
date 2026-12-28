@@ -835,8 +835,8 @@ def _calc_time_series(
         session_start = session_times.loc[session_times.index[-1], "start"]
         end_aligned = session_start + (floor((end - session_start) / timestep) * timestep)
         session_times.loc[session_times.index[-1], "end"] = end_aligned
-        # Drop the last session if none of its timestamps are left. The index still holds the untrimmed session starts.
-        if end_aligned < session_start or (closed == "right" and end_aligned == session_times.index[-1]):
+        # Drop the last session if none of its timestamps are left.
+        if end_aligned < session_start or (closed == "right" and end_aligned == session_start):
             session_times = session_times.iloc[:-1]
             if len(session_times) == 0:
                 return pd.Series([])
