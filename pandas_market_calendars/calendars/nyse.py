@@ -18,6 +18,7 @@ from itertools import chain
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
+import numpy as np
 import pandas as pd
 from pandas.tseries.holiday import AbstractHolidayCalendar
 from pandas.tseries.offsets import CustomBusinessDay
@@ -1369,6 +1370,93 @@ class NYSEExchangeCalendar(MarketCalendar):
             days = days.dt.tz_convert("UTC")
         return days
 
+    def _date_range_htf_daily_forward(
+        self,
+        mult: int,
+        args: dict[str, Any],
+        saturday_end: pd.Timestamp,
+        pre: pd.DatetimeIndex,
+    ) -> pd.DatetimeIndex:
+        """
+        Continue a daily-stride HTF range from pre-1952 into the post-1952 calendar.
+
+        :param mult: Positive business-day stride.
+        :param args: Normalized arguments originally passed to ``u.date_range_htf``.
+        :param saturday_end: Tz-naive crossover timestamp for the end of Saturday trading.
+        :param pre: Selected pre-crossover dates (all ``<= saturday_end``).
+        :return: Combined tz-naive ``DatetimeIndex`` across the 1952 crossover.
+        """
+        pre_cal = self.holidays_pre_1952()
+        post_cal = self.holidays()
+        last_pre_day = pre_cal.rollback(saturday_end)
+        first_post_day = post_cal.rollforward(saturday_end + pd.Timedelta("1D"))
+
+        if pre.empty:
+            return pd.DatetimeIndex(
+                u.date_range_htf(post_cal, **(args | {"start": first_post_day})),
+                dtype="datetime64[ns]",
+            )
+
+        # Count remaining pre-crossover trading days after pre[-1] using pre_cal so
+        # pre-1952 trading Saturdays are preserved before stepping into post_cal.
+        pre_tail = int(np.busday_count(pre[-1].date(), last_pre_day.date(), busdaycal=pre_cal.calendar))
+        post_offset = mult - pre_tail - 1
+
+        if args["end"] is not None:
+            post_end = post_cal.rollback(args["end"])
+            if post_end < first_post_day:
+                return pd.DatetimeIndex(pre, dtype="datetime64[ns]")
+            post_span = int(np.busday_count(first_post_day.date(), post_end.date(), busdaycal=post_cal.calendar))
+            if post_offset > post_span:
+                return pd.DatetimeIndex(pre, dtype="datetime64[ns]")
+            post_start = first_post_day + post_offset * post_cal if post_offset else first_post_day
+            post = u.date_range_htf(post_cal, **(args | {"start": post_start}))
+        else:
+            post_start = first_post_day + post_offset * post_cal if post_offset else first_post_day
+            post = u.date_range_htf(
+                post_cal,
+                **(args | {"start": post_start, "periods": args["periods"] - len(pre)}),
+            )
+        return pd.DatetimeIndex(pre.union(post), dtype="datetime64[ns]")
+
+    def _date_range_htf_daily_backward(
+        self,
+        mult: int,
+        args: dict[str, Any],
+        saturday_end: pd.Timestamp,
+        post: pd.DatetimeIndex,
+    ) -> pd.DatetimeIndex:
+        """
+        Continue a backward daily-stride HTF range from post-1952 into the pre-1952 calendar.
+
+        :param mult: Positive business-day stride.
+        :param args: Normalized arguments originally passed to ``u.date_range_htf``.
+        :param saturday_end: Tz-naive crossover timestamp for the end of Saturday trading.
+        :param post: Selected post-crossover dates (all ``> saturday_end``).
+        :return: Combined tz-naive ``DatetimeIndex`` across the 1952 crossover.
+        """
+        pre_cal = self.holidays_pre_1952()
+        post_cal = self.holidays()
+        last_pre_day = pre_cal.rollback(saturday_end)
+        first_post_day = post_cal.rollforward(saturday_end + pd.Timedelta("1D"))
+
+        if post.empty:
+            return pd.DatetimeIndex(
+                u.date_range_htf(pre_cal, **(args | {"end": last_pre_day})),
+                dtype="datetime64[ns]",
+            )
+
+        # Count post-crossover trading days before post[0] using post_cal so
+        # post-1952 closed Saturdays are excluded before stepping back into pre_cal.
+        post_head = int(np.busday_count(first_post_day.date(), post[0].date(), busdaycal=post_cal.calendar))
+        pre_offset = mult - post_head - 1
+        pre_end = last_pre_day - pre_offset * pre_cal if pre_offset else last_pre_day
+        pre = u.date_range_htf(
+            pre_cal,
+            **(args | {"end": pre_end, "periods": args["periods"] - len(post)}),
+        )
+        return pd.DatetimeIndex(pre.union(post), dtype="datetime64[ns]")
+
     def date_range_htf(
         self,
         frequency: str | pd.Timedelta | int | float,
@@ -1396,8 +1484,8 @@ class NYSEExchangeCalendar(MarketCalendar):
 
         saturday_end = self._saturday_end.tz_localize(None)
 
-        # All Dates post 1952 This is the most common use case so return it first
-        if start is not None and start > saturday_end:
+        # All Dates post 1952 (or 0 periods): delegate directly to the post-1952 calendar
+        if (start is not None and start > saturday_end) or periods == 0:
             return u.date_range_htf(self.holidays(), **args)
 
         # ---- Start-Date to End-Date w/ pre-1952 ----
@@ -1410,6 +1498,9 @@ class NYSEExchangeCalendar(MarketCalendar):
                 pre = u.date_range_htf(  # Only Generate to the last saturday
                     self.holidays_pre_1952(), **(args | {"end": saturday_end})
                 )
+                mult, period_code = u._standardize_htf_freq(frequency)
+                if period_code == "D":
+                    return self._date_range_htf_daily_forward(mult, args, saturday_end, pre)
                 post = u.date_range_htf(  # start generating from the last date of 'pre'
                     self.holidays(), **(args | {"start": pre[-1]})
                 )
@@ -1419,11 +1510,14 @@ class NYSEExchangeCalendar(MarketCalendar):
         elif start is not None and periods is not None:
             # Start prior to 1952 & Number of periods given
             rtn_dt = u.date_range_htf(self.holidays_pre_1952(), **args)
-            if rtn_dt[-1] <= saturday_end:
+            if rtn_dt.empty or rtn_dt[-1] <= saturday_end:
                 return rtn_dt  # never passed 1952, good to return
 
             # Date Range Split.
             pre = rtn_dt[rtn_dt <= saturday_end]
+            mult, period_code = u._standardize_htf_freq(frequency)
+            if period_code == "D":
+                return self._date_range_htf_daily_forward(mult, args, saturday_end, pre)
             post = u.date_range_htf(
                 self.holidays(),
                 **(args | {"start": pre[-1], "periods": periods - len(pre) + 1}),
@@ -1438,12 +1532,14 @@ class NYSEExchangeCalendar(MarketCalendar):
             else:
                 rtn_dt = u.date_range_htf(self.holidays(), **args)
 
-                if rtn_dt[0] > saturday_end:
+                if rtn_dt.empty or rtn_dt[0] > saturday_end:
                     return rtn_dt  # never passed 1952, good to return
 
                 # Date Range Split
                 post = rtn_dt[rtn_dt > saturday_end]
-                _, period_code = u._standardize_htf_freq(frequency)
+                mult, period_code = u._standardize_htf_freq(frequency)
+                if period_code == "D":
+                    return self._date_range_htf_daily_backward(mult, args, saturday_end, post)
                 altered_args = {
                     # This nonsense is to realign the schedules as best as possible. This
                     # essentially creates the 'pre-1952' equivalent date to the last generated 'post-1952'
