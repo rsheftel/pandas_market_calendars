@@ -1,3 +1,5 @@
+import copy
+import pickle
 from abc import ABCMeta, abstractmethod
 from datetime import time
 from pprint import pformat
@@ -188,6 +190,12 @@ def test_protected_dict():
 
     s = "ProtectedDict(\n" + pformat(dict(dct), sort_dicts=False) + "\n)"
     assert str(dct) == s
+
+    for copied in (copy.copy(dct), copy.deepcopy(dct), pickle.loads(pickle.dumps(dct))):
+        assert isinstance(copied, ProtectedDict)
+        assert copied == dct
+        with pytest.raises(TypeError):
+            copied["a"] = 2
 
 
 # if __name__ == '__main__':

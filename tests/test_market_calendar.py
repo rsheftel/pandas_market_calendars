@@ -12,6 +12,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+import copy
 import pickle
 from datetime import time
 from itertools import chain
@@ -1698,6 +1699,21 @@ def test_adhoc_sessions():
     assert sched.loc["2023-11-12", "market_open"] == pd.Timestamp("2023-11-12 18:15", tz="Asia/Calcutta")
     assert sched.loc["2023-11-12", "market_close"] == pd.Timestamp("2023-11-12 19:15", tz="Asia/Calcutta")
     assert sched.loc["2023-11-13", "market_open"] == pd.Timestamp("2023-11-13 09:15", tz="Asia/Calcutta")
+
+
+@pytest.mark.parametrize("name", ["NYSE", "XTKS"])
+def test_deepcopy(name):
+    cal = get_calendar(name)
+    cal.change_time("market_open", time(10))
+
+    copied = copy.deepcopy(cal)
+    assert_frame_equal(copied.schedule("2024-07-01", "2024-07-05"), cal.schedule("2024-07-01", "2024-07-05"))
+
+    # The copy is independent of the original, and its times are still protected
+    copied.change_time("market_open", time(11))
+    assert cal.open_time == time(10, tzinfo=cal.tz)
+    with pytest.raises(TypeError):
+        copied.regular_market_times["market_open"] = time(12)
 
 
 if __name__ == "__main__":

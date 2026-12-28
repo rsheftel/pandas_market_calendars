@@ -112,3 +112,7 @@ class ProtectedDict(dict):
 
     def copy(self) -> "ProtectedDict":
         return self.__class__(super().copy())
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        # Used by the copy module, which by default sets _INIT_RAN_NORMALLY before the items
+        return self.__class__, (dict(self),)
