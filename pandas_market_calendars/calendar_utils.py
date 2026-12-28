@@ -5,7 +5,7 @@ Utilities to use with market_calendars
 import itertools
 import warnings
 from collections.abc import Iterable
-from math import ceil, floor
+from math import ceil, floor, isfinite
 from re import finditer, split
 from typing import TYPE_CHECKING, Any, Literal, cast
 
@@ -463,17 +463,36 @@ def date_range(
         raise ValueError("force_close must be True, False or None.")
     if merge_adjacent not in (True, False):
         raise ValueError("merge_adjacent must be True or False")
+    if periods is not None:
+        if isinstance(periods, (bool, np.bool_, np.timedelta64)) or not isinstance(periods, (int, np.integer)):
+            raise TypeError("periods must be an integer or None.")
+        periods = int(periods)
+        if periods < 0:
+            raise ValueError("periods must be non-negative.")
 
     if session is None:
         session = {"RTH"}
 
     # ---- ---- Standardize Frequency Param ---- ----
-    if isinstance(frequency, (int, float)):
-        frequency = int(frequency * 1_000_000_000)
+    if isinstance(frequency, (bool, np.bool_)):
+        raise ValueError("Market Calendar Date_Range Frequency cannot be a boolean.")
+    if isinstance(frequency, (int, float, np.integer, np.floating)) and not isinstance(frequency, np.timedelta64):
+        if isinstance(frequency, (float, np.floating)) and not isfinite(frequency):
+            raise ValueError("Market Calendar Date_Range Frequency must be finite.")
+        if frequency <= 0:
+            raise ValueError("Market Calendar Date_Range Frequency must be Positive.")
+        if frequency > 86_400:
+            raise ValueError("Market Calendar Date_Range Frequency Cannot Be longer than '1D'.")
+        if isinstance(frequency, (int, np.integer)):
+            frequency = int(frequency) * 1_000_000_000
+        else:
+            frequency = int(float(frequency) * 1_000_000_000)
     try:
         frequency = pd.Timedelta(frequency)
-    except ValueError as e:
+    except (ValueError, TypeError) as e:
         raise ValueError(f"Market Calendar Date_range Timeframe Error: {e}") from e
+    if pd.isna(frequency):
+        raise ValueError("Market Calendar Date_Range Frequency cannot be NaT or None.")
     if frequency <= pd.Timedelta("0s"):
         raise ValueError("Market Calendar Date_Range Frequency must be Positive.")
     if frequency > pd.Timedelta("1D"):
@@ -820,7 +839,7 @@ def _calc_time_series(
         session_times = session_times[session_times.end > start]
     if end is not None:
         session_times = session_times[session_times.start < end]
-    if len(session_times) == 0:
+    if len(session_times) == 0 or periods == 0:
         return pd.Series([])
 
     # Override the First Session's Start and Last Session's End times if needed

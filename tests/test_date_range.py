@@ -1,5 +1,6 @@
 import datetime
 
+import numpy as np
 import pandas as pd
 import pytest
 from pandas.testing import assert_index_equal
@@ -1590,6 +1591,69 @@ def test_date_range_ignores_zero_periods_when_start_and_end_given():
         mcal.date_range(schedule, "1h", periods=0, **kwargs),
         mcal.date_range(schedule, "1h", periods=3, **kwargs),
     )
+
+
+def test_date_range_validates_periods():
+    schedule = mcal.get_calendar("NYSE").schedule("2024-01-02", "2024-01-03", tz="America/New_York")
+
+    # Negative periods raise ValueError instead of slicing from the end
+    for bad_periods in (-1, -2, np.int64(-2)):
+        with pytest.raises(ValueError, match="non-negative"):
+            mcal.date_range(schedule, "1h", periods=bad_periods)
+        with pytest.raises(ValueError, match="non-negative"):
+            mcal.date_range(schedule, "1h", end="2024-01-03 16:00", periods=bad_periods)
+        with pytest.raises(ValueError, match="non-negative"):
+            mcal.date_range(schedule, "1h", start="2024-01-02", end="2024-01-03", periods=bad_periods)
+
+    # Non-integer and boolean periods raise TypeError cleanly
+    for bad_periods in (2.5, 2.0, True, False, np.bool_(True), np.timedelta64(1, "h"), "2"):
+        with pytest.raises(TypeError, match="integer or None"):
+            mcal.date_range(schedule, "1h", periods=bad_periods)
+
+    # Zero periods returns an empty DatetimeIndex preserving schedule dtype
+    empty = pd.DatetimeIndex([], dtype=schedule["market_open"].dtype)
+    assert_index_equal(mcal.date_range(schedule, "1h", periods=0), empty)
+    assert_index_equal(mcal.date_range(schedule, "1h", start="2024-01-02 10:00", periods=0), empty)
+    assert_index_equal(mcal.date_range(schedule, "1h", end="2024-01-03 15:00", periods=0), empty)
+
+    # NumPy integer periods match Python int
+    assert_index_equal(
+        mcal.date_range(schedule, "1h", periods=np.int64(2)),
+        mcal.date_range(schedule, "1h", periods=2),
+    )
+
+
+def test_date_range_validates_frequency():
+    schedule = mcal.get_calendar("NYSE").schedule("2024-01-02", "2024-01-03")
+
+    # Missing / NaT frequencies raise ValueError before range checks or _num_bars_ltf
+    for bad_freq in (None, pd.NaT, "NaT", "", np.timedelta64("NaT", "ns")):
+        with pytest.raises(ValueError, match="NaT or None"):
+            mcal.date_range(schedule, bad_freq)
+
+    # Boolean frequencies are rejected rather than coerced to 1s / 0s
+    for bad_freq in (True, False, np.bool_(True), np.bool_(False)):
+        with pytest.raises(ValueError, match="boolean"):
+            mcal.date_range(schedule, bad_freq)
+
+    # Non-finite floats raise ValueError rather than OverflowError
+    for bad_freq in (float("inf"), float("-inf"), float("nan"), np.inf, -np.inf, np.nan, np.float32("inf")):
+        with pytest.raises(ValueError, match="finite"):
+            mcal.date_range(schedule, bad_freq)
+
+    # Out-of-range numeric frequencies raise ValueError without overflowing
+    for bad_freq in (0, -1, 1e-12, -1e300, -(10**400)):
+        with pytest.raises(ValueError, match="Positive"):
+            mcal.date_range(schedule, bad_freq)
+    for bad_freq in (86_401, 1e300, 10**400):
+        with pytest.raises(ValueError, match="longer than '1D'"):
+            mcal.date_range(schedule, bad_freq)
+
+    # NumPy numeric and timedelta64 frequencies work as expected
+    expected = mcal.date_range(schedule, "1h")
+    assert_index_equal(mcal.date_range(schedule, np.int64(3600)), expected)
+    assert_index_equal(mcal.date_range(schedule, np.float32(3600.0)), expected)
+    assert_index_equal(mcal.date_range(schedule, np.timedelta64(1, "h")), expected)
 
 
 # region ---- ---- ---- Date Range HTF ---- ---- ----
