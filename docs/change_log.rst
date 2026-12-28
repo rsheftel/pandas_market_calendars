@@ -3,6 +3,7 @@ Change Log
 
 5.7.4 (12/25/2026)
 ~~~~~~~~~~~~~~~~~~
+- Added the 23 make-up Saturday sessions of XTAI, TAIFEX and TAIFEX_Day from 2006-10-14 to 2018-12-22 as ad hoc sessions, with the Friday after-hours session counting toward the Saturday on TAIFEX since the after-hours launch (PR #648)
 - Fixed HKEX using the Asia/Shanghai time zone instead of Asia/Hong_Kong, which put its sessions an hour off in UTC in the summers of 1986 to 1991, when only mainland China was on daylight saving time, and in the years before 1980 when only Hong Kong was (PR #614)
 - Restored the historical night closes of the DCE and CZCE futures calendars, which had applied the current 23:00 close to their whole history: DCE closes at 02:30 before 2015-05-11 and at 23:30 until 2019-04-01, and CZCE closes at 23:30 until 2019-12-12 (PR #609)
 - Fixed the first night session of the China futures calendars (SHFE, DCE, CZCE and INE) opening on the evening before night trading began, by moving each night session start date to the first trading date it applies to, such as 2013-12-23 for SHFE base metals (PR #608)

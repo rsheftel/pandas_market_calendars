@@ -77,28 +77,36 @@ def test_registry_names_and_aliases() -> None:
 
 
 def test_trading_days_match_taifex_data() -> None:
-    expected = pd.bdate_range(FIRST_DAY, LAST_DAY).difference(session_exceptions("closed"))
+    weekdays = pd.bdate_range(FIRST_DAY, LAST_DAY).difference(session_exceptions("closed"))
+    expected = weekdays.union(session_exceptions("saturday_session"))
 
     actual = TAIFEXExchangeCalendar().valid_days(FIRST_DAY, LAST_DAY, tz=None)
 
     assert actual.difference(expected).strftime("%Y-%m-%d").tolist() == []
     assert expected.difference(actual).strftime("%Y-%m-%d").tolist() == []
-    assert len(actual) == 6107
+    assert len(actual) == 6130
     assert TAIFEXDayCalendar().valid_days(FIRST_DAY, LAST_DAY, tz=None).equals(actual)
     # TWSE and TAIFEX index products share weekday closures throughout this period.
     assert mcal.get_calendar("XTAI").valid_days(FIRST_DAY, LAST_DAY, tz=None).equals(actual)
 
 
-def test_saturday_sessions_are_not_trading_days() -> None:
-    # TAIFEX traded on make-up Saturdays until 2018; a Monday-Friday weekmask cannot express them (issue #480)
+@pytest.mark.parametrize("name", ["XTAI", "TAIFEX", "TAIFEX_Day"])
+def test_make_up_saturdays_are_trading_days(name: str) -> None:
+    # TWSE and TAIFEX traded on make-up Saturdays until 2018
     saturdays = session_exceptions("saturday_session")
 
-    actual = TAIFEXExchangeCalendar().valid_days(FIRST_DAY, LAST_DAY, tz=None)
+    actual = mcal.get_calendar(name).valid_days("2001-01-01", LAST_DAY, tz=None)
 
     assert len(saturdays) == 23
-    assert (saturdays.day_of_week == 5).all()
     assert saturdays.max() == pd.Timestamp("2018-12-22")
-    assert not saturdays.isin(actual).any()
+    assert actual[actual.day_of_week >= 5].equals(saturdays)
+
+
+def test_xtai_make_up_saturday_has_regular_hours() -> None:
+    schedule = mcal.get_calendar("XTAI").schedule("2018-12-21", "2018-12-24")
+
+    assert schedule.index.strftime("%a").tolist() == ["Fri", "Sat", "Mon"]
+    assert times(schedule, "2018-12-22", ("market_open", "market_close")) == ["Sat 12-22 09:00", "Sat 12-22 13:30"]
 
 
 def test_after_hours_sessions_match_taifex_data() -> None:
@@ -121,8 +129,8 @@ def test_after_hours_sessions_match_taifex_data() -> None:
     assert day_only.index.strftime("%Y-%m-%d").tolist() == ["2017-05-15", *no_after_hours.strftime("%Y-%m-%d")]
     assert (day_only["market_open"] == day_only.index + pd.Timedelta(hours=8, minutes=45)).all()
     assert (day_only["night_close"] == day_only["market_open"]).all()
-    # 2,321 after-hours sessions in the data, less the four that counted toward Saturday sessions in 2017-2018
-    assert with_session.sum() == 2317
+    # 2,321 after-hours sessions in the data, four of them counted toward Saturday sessions in 2017-2018
+    assert with_session.sum() == 2321
 
 
 @pytest.mark.parametrize(
@@ -130,6 +138,8 @@ def test_after_hours_sessions_match_taifex_data() -> None:
     [
         # first after-hours session, opened on 2017-05-15
         ("2017-05-16", ["Mon 05-15 15:00", "Tue 05-16 05:00", "Tue 05-16 08:45", "Tue 05-16 13:45"]),
+        # make-up Saturday: Friday's after-hours session counts toward it
+        ("2018-12-22", ["Fri 12-21 15:00", "Sat 12-22 05:00", "Sat 12-22 08:45", "Sat 12-22 13:45"]),
         # regular weekday
         ("2026-10-28", ["Tue 10-27 15:00", "Wed 10-28 05:00", "Wed 10-28 08:45", "Wed 10-28 13:45"]),
         # Monday: Friday's session runs into Saturday morning
