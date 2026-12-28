@@ -629,6 +629,132 @@ def test_valid_dates():
     assert_index_equal(actual, expected)
 
 
+def test_valid_days_tz_aware_bounds():
+    lse = get_calendar("LSE")
+
+    # UTC bounds converted to America/New_York shift across the midnight date boundary
+    actual = lse.valid_days(
+        pd.Timestamp("2024-01-02", tz="UTC"),
+        pd.Timestamp("2024-01-05", tz="UTC"),
+        tz="America/New_York",
+    )
+    expected = pd.DatetimeIndex(
+        ["2024-01-02", "2024-01-03", "2024-01-04"],
+        tz="America/New_York",
+        freq="C",
+    )
+    assert_index_equal(actual, expected)
+
+    # Non-holiday backward boundary shift: 2024-01-03 00:00 UTC -> 2024-01-02 19:00 NY
+    actual_backward = lse.valid_days(
+        pd.Timestamp("2024-01-03", tz="UTC"),
+        pd.Timestamp("2024-01-05", tz="UTC"),
+        tz="America/New_York",
+    )
+    assert_index_equal(actual_backward, expected)
+
+    # Forward boundary shift: 2024-01-02 20:00 UTC -> 2024-01-03 05:00 Asia/Tokyo
+    actual_forward = lse.valid_days(
+        pd.Timestamp("2024-01-02 20:00", tz="UTC"),
+        pd.Timestamp("2024-01-04 20:00", tz="UTC"),
+        tz="Asia/Tokyo",
+    )
+    expected_forward = pd.DatetimeIndex(
+        ["2024-01-03", "2024-01-04", "2024-01-05"],
+        tz="Asia/Tokyo",
+        freq="C",
+    )
+    assert_index_equal(actual_forward, expected_forward)
+
+    # tz=None strips timezone from tz-aware bounds without shifting to UTC
+    actual_none_utc = lse.valid_days(
+        pd.Timestamp("2024-01-02", tz="UTC"),
+        pd.Timestamp("2024-01-05", tz="UTC"),
+        tz=None,
+    )
+    expected_naive = pd.DatetimeIndex(
+        ["2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05"],
+        freq="C",
+    )
+    assert actual_none_utc.tz is None
+    assert_index_equal(actual_none_utc, expected_naive)
+
+    actual_none_tokyo = lse.valid_days(
+        pd.Timestamp("2024-01-02", tz="Asia/Tokyo"),
+        pd.Timestamp("2024-01-05", tz="Asia/Tokyo"),
+        tz=None,
+    )
+    assert actual_none_tokyo.tz is None
+    assert_index_equal(actual_none_tokyo, expected_naive)
+
+    # Same timezone as tz and ZoneInfo tz objects work unchanged
+    ny_tz = ZoneInfo("America/New_York")
+    actual_same_tz = lse.valid_days(
+        pd.Timestamp("2024-01-02", tz=ny_tz),
+        pd.Timestamp("2024-01-05", tz=ny_tz),
+        tz=ny_tz,
+    )
+    expected_ny = pd.DatetimeIndex(
+        ["2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05"],
+        tz=ny_tz,
+        freq="C",
+    )
+    assert_index_equal(actual_same_tz, expected_ny)
+
+    # Mixed tz-aware bounds (different time zones) and mixed naive/aware bounds
+    actual_mixed_tzs = lse.valid_days(
+        pd.Timestamp("2024-01-02", tz="America/New_York"),
+        pd.Timestamp("2024-01-05", tz="Europe/London"),
+        tz="UTC",
+    )
+    expected_utc = pd.DatetimeIndex(
+        ["2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05"],
+        tz="UTC",
+        freq="C",
+    )
+    assert_index_equal(actual_mixed_tzs, expected_utc)
+
+    actual_mixed_naive_aware = lse.valid_days(
+        "2024-01-02",
+        pd.Timestamp("2024-01-05", tz="UTC"),
+        tz="America/New_York",
+    )
+    assert_index_equal(actual_mixed_naive_aware, expected)
+
+    # Naive bounds continue to work for both tz-aware and tz=None outputs
+    assert_index_equal(
+        lse.valid_days("2024-01-02", "2024-01-05", tz="America/New_York"),
+        pd.DatetimeIndex(["2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05"], tz="America/New_York", freq="C"),
+    )
+    assert_index_equal(lse.valid_days("2024-01-02", "2024-01-05", tz=None), expected_naive)
+
+    # Calendars with adhoc_sessions also handle cross-tz and tz=None bounds
+    class TzAdhocCalendar(FakeCalendar):
+        @property
+        def adhoc_sessions(self):
+            return ["2024-01-06"]
+
+    try:
+        adhoc_cal = TzAdhocCalendar()
+        actual_adhoc = adhoc_cal.valid_days(
+            pd.Timestamp("2024-01-05 12:00", tz="UTC"),
+            pd.Timestamp("2024-01-07 02:00", tz="UTC"),
+            tz="America/New_York",
+        )
+        expected_adhoc = pd.DatetimeIndex(["2024-01-05", "2024-01-06"], tz="America/New_York")
+        assert_index_equal(actual_adhoc, expected_adhoc)
+
+        actual_adhoc_none = adhoc_cal.valid_days(
+            pd.Timestamp("2024-01-05", tz="UTC"),
+            pd.Timestamp("2024-01-06", tz="UTC"),
+            tz=None,
+        )
+        assert actual_adhoc_none.tz is None
+        assert_index_equal(actual_adhoc_none, pd.DatetimeIndex(["2024-01-05", "2024-01-06"]))
+    finally:
+        MarketCalendar._regmeta_class_registry.pop("TzAdhocCalendar", None)
+
+
 def test_schedule():
     cal = FakeCalendar()
     assert cal.open_time == time(11, 13)
