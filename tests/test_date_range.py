@@ -1,4 +1,5 @@
 import datetime
+import warnings
 
 import pandas as pd
 import pytest
@@ -1322,6 +1323,101 @@ def test_date_range_catch_periods_err(tz):
     )
 
     filter_date_range_warnings("default")
+
+
+def test_date_range_cross_tz_bounds_insufficient_schedule_warning() -> None:
+    cal = mcal.get_calendar("NYSE")
+
+    # Cross-timezone start: UTC bound falls on the previous local day in America/New_York
+    sched_ny = cal.schedule("2024-01-05", "2024-01-05", tz="America/New_York")
+    with pytest.warns(InsufficientScheduleWarning) as start_rec:
+        mcal.date_range(sched_ny, "1h", start="2024-01-05T03:00:00Z")
+    assert parse_insufficient_schedule_warning(start_rec[0].message) == (
+        True,
+        pd.Timestamp("2024-01-04"),
+        pd.Timestamp("2024-01-04"),
+    )
+
+    with pytest.warns(InsufficientScheduleWarning) as start_multi_rec:
+        mcal.date_range(sched_ny, "1h", start="2024-01-04T03:00:00Z")
+    is_start, t1, t2 = parse_insufficient_schedule_warning(start_multi_rec[0].message)
+    assert (is_start, t1, t2) == (True, pd.Timestamp("2024-01-03"), pd.Timestamp("2024-01-04"))
+    recovered_start = pd.concat([cal.schedule(t1, t2, tz="America/New_York"), sched_ny])
+    assert not recovered_start.index.has_duplicates
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", InsufficientScheduleWarning)
+        mcal.date_range(recovered_start, "1h", start="2024-01-04T03:00:00Z")
+
+    # Cross-timezone end: America/New_York bound crosses midnight into the next UTC day
+    sched_utc = cal.schedule("2024-01-05", "2024-01-05", tz="UTC")
+    with pytest.warns(InsufficientScheduleWarning) as end_rec:
+        mcal.date_range(sched_utc, "1h", end="2024-01-05T20:00:00-05:00")
+    assert parse_insufficient_schedule_warning(end_rec[0].message) == (
+        False,
+        pd.Timestamp("2024-01-06"),
+        pd.Timestamp("2024-01-06"),
+    )
+
+    # Cross-timezone end landing on exact midnight in UTC (2024-01-06 00:00Z -> covered; 2024-01-07 00:00Z -> warns)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", InsufficientScheduleWarning)
+        mcal.date_range(sched_utc, "1h", end="2024-01-05T19:00:00-05:00")
+    with pytest.warns(InsufficientScheduleWarning) as end_midnight_rec:
+        mcal.date_range(sched_utc, "1h", end="2024-01-06T19:00:00-05:00")
+    assert parse_insufficient_schedule_warning(end_midnight_rec[0].message) == (
+        False,
+        pd.Timestamp("2024-01-06"),
+        pd.Timestamp("2024-01-06"),
+    )
+
+    # Non-midnight end multiple days past schedule covers the final requested day without overlap
+    eth_cal = FakeETHCalendar()
+    eth_sched = eth_cal.schedule("2016-12-30", "2017-01-03", market_times="all", tz="America/New_York")
+    with pytest.warns(InsufficientScheduleWarning) as end_multi_rec:
+        mcal.date_range(eth_sched, "30m", "left", True, end="2017-01-05T11:00-05:00")
+    is_start, t1, t2 = parse_insufficient_schedule_warning(end_multi_rec[0].message)
+    assert (is_start, t1, t2) == (False, pd.Timestamp("2017-01-04"), pd.Timestamp("2017-01-05"))
+    recovered_end = pd.concat([eth_sched, eth_cal.schedule(t1, t2, market_times="all", tz="America/New_York")])
+    assert not recovered_end.index.has_duplicates
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", InsufficientScheduleWarning)
+        mcal.date_range(recovered_end, "30m", "left", True, end="2017-01-05T11:00-05:00")
+
+
+def test_date_range_insufficient_schedule_warning_upper_bound_dst() -> None:
+    tz = "America/New_York"
+
+    # Fall-back day (25h): 23:30 on the last day and midnight of the next day are within the schedule day
+    fall_back_sched = pd.DataFrame(
+        {
+            "market_open": [pd.Timestamp("2026-11-01 09:30", tz=tz)],
+            "market_close": [pd.Timestamp("2026-11-01 16:00", tz=tz)],
+        },
+        index=pd.DatetimeIndex(["2026-11-01"]),
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", InsufficientScheduleWarning)
+        mcal.date_range(fall_back_sched, "1h", end="2026-11-01 23:30-05:00")
+        mcal.date_range(fall_back_sched, "1h", end="2026-11-02 00:00-05:00")
+
+    # Spring-forward day (23h): midnight of the next day is covered, 00:30 of the next day warns
+    spring_forward_sched = pd.DataFrame(
+        {
+            "market_open": [pd.Timestamp("2026-03-08 09:30", tz=tz)],
+            "market_close": [pd.Timestamp("2026-03-08 16:00", tz=tz)],
+        },
+        index=pd.DatetimeIndex(["2026-03-08"]),
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", InsufficientScheduleWarning)
+        mcal.date_range(spring_forward_sched, "1h", end="2026-03-09 00:00-04:00")
+    with pytest.warns(InsufficientScheduleWarning) as spring_rec:
+        mcal.date_range(spring_forward_sched, "1h", end="2026-03-09 00:30-04:00")
+    assert parse_insufficient_schedule_warning(spring_rec[0].message) == (
+        False,
+        pd.Timestamp("2026-03-09"),
+        pd.Timestamp("2026-03-09"),
+    )
 
 
 def test_date_range_closed():

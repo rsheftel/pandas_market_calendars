@@ -585,7 +585,7 @@ def _standardize_times(
             # POSIX timestamps measure elapsed seconds from the UTC epoch.
             return pd.Timestamp(bound, unit="s", tz="UTC").tz_convert(tz)
         timestamp = pd.Timestamp(bound)
-        return timestamp.tz_localize(tz) if timestamp.tz is None else timestamp
+        return timestamp.tz_localize(tz) if timestamp.tz is None else timestamp.tz_convert(tz)
 
     if start is not None and end is not None and periods is not None:
         periods = None  # Ignore Periods if all 3 params are given.
@@ -598,7 +598,7 @@ def _standardize_times(
 
         if start < schedule.index[0].tz_localize(tz):
             warnings.warn(
-                f"Insufficient Schedule. Requested Start-Time: {start.normalize().tz_localize(None)}. "
+                f"Insufficient Schedule. Requested Start-Time: {start.tz_localize(None).normalize()}. "
                 f"Schedule starts at: {schedule.index[0].normalize().tz_localize(None)}",
                 category=InsufficientScheduleWarning,
             )
@@ -609,10 +609,13 @@ def _standardize_times(
         except ValueError as e:
             raise ValueError(f"Invalid Time ({end = }) given to date_range()") from e
 
-        if end > schedule.index[-1].tz_localize(tz) + pd.Timedelta("1D"):
-            # Checking against the day and not the specific session since so requesting a time
+        if end > schedule.index[-1].tz_localize(tz) + pd.DateOffset(days=1):
+            # Checking against the day and not the specific session so requesting a time
             # after the last session's close but before the next day doesn't throw a warning.
-            requested_end = end.normalize().tz_localize(None) - pd.Timedelta("1D")
+            naive_end = end.tz_localize(None)
+            requested_end = naive_end.normalize()
+            if naive_end == requested_end and end.fold == 0:
+                requested_end -= pd.Timedelta("1D")
             warnings.warn(
                 f"Insufficient Schedule. Requested End-Time: {requested_end}. "
                 f"Schedule ends at: {schedule.index[-1].normalize().tz_localize(None)}",
