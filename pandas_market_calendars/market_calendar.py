@@ -1048,6 +1048,15 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
         day = day.loc[lowest:highest]
         day = day.index.to_series(index=day)
 
+        # When post follows market_close (ignoring intervening interruptions),
+        # market_close does not close the session.
+        non_interr = day[~day.str.startswith("interruption_")] if interrs.any() else day
+        if (non_interr.eq("market_close") & non_interr.shift(-1).eq("post")).any():
+            if day.iat[0] == "market_close":
+                day.loc[day.eq("market_close")] = "market_open"
+            else:
+                day = day.loc[~day.eq("market_close")]
+
         if interrs.any():
             # Convert to object dtype to allow mixed string/bool values (pandas 3.0 compatibility)
             day = day.astype(object)
@@ -1056,8 +1065,6 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
             day.loc[starts] = False
             day.loc[ends] = True
 
-        # When post follows market_close, market_close should not be considered a close
-        day.loc[day.eq("market_close") & day.shift(-1).eq("post")] = "market_open"
         day = day.map(lambda x: self.open_close_map.get(x) if x in self.open_close_map else x)
 
         below = day.index <= timestamp

@@ -1383,6 +1383,10 @@ def test_open_at_time_interruptions():
 
     # interruption between market_close/post
     sched.iloc[2, [-2, -1]] += pd.Timedelta("1h")
+    assert cal.open_at_time(sched, "2010-01-12 17:00:00") is True
+    assert cal.open_at_time(sched, "2010-01-12 17:30:00") is True
+    assert cal.open_at_time(sched, "2010-01-12 17:54:59") is True
+    assert cal.open_at_time(sched, "2010-01-12 17:55:00") is False
     assert cal.open_at_time(sched, "2010-01-12 17:56:00") is False
     assert cal.open_at_time(sched, "2010-01-12 17:55:00", include_close=True) is True
     assert cal.open_at_time(sched, "2010-01-12 17:57:00", include_close=True) is True
@@ -1393,6 +1397,82 @@ def test_open_at_time_interruptions():
     assert cal.open_at_time(sched, "2010-01-13 14:35:00", only_rth=True) is True
     assert cal.open_at_time(sched, "2010-01-13 16:03:00", only_rth=True) is True
     assert cal.open_at_time(sched, "2010-01-13 17:05:00", only_rth=True) is False
+
+
+def test_open_at_time_post_market_interruption():
+    class PostInterruptionCalendar(FakeETHCalendar):
+        @property
+        def interruptions(self):
+            return [
+                # Single interruption in post-market (11:30 close, 13:00 post)
+                ("2014-07-02", time(12, 0), time(12, 15)),
+                # Multiple interruptions in post-market
+                ("2014-07-03", time(11, 45), time(11, 50), time(12, 30), time(12, 40)),
+                # Interruption straddling market_close into post-market
+                ("2014-07-07", time(11, 20), time(11, 40)),
+                # Interruption starting at exact market_close
+                ("2014-07-08", time(11, 30), time(11, 45)),
+            ]
+
+    cal = PostInterruptionCalendar()
+    sched = cal.schedule("2014-07-02", "2014-07-09", market_times="all", interruptions=True, tz=cal.tz)
+
+    # Single post-market interruption: open from market_close until interruption_start_1
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-02 11:30:00", tz=cal.tz)) is True
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-02 11:45:00", tz=cal.tz)) is True
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-02 12:00:00", tz=cal.tz)) is False
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-02 12:00:00", tz=cal.tz), include_close=True) is True
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-02 12:10:00", tz=cal.tz)) is False
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-02 12:15:00", tz=cal.tz)) is True
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-02 12:45:00", tz=cal.tz)) is True
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-02 13:00:00", tz=cal.tz)) is False
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-02 13:00:00", tz=cal.tz), include_close=True) is True
+    # only_rth=True still closes at market_close
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-02 11:30:00", tz=cal.tz), only_rth=True) is False
+    assert (
+        cal.open_at_time(sched, pd.Timestamp("2014-07-02 11:30:00", tz=cal.tz), include_close=True, only_rth=True)
+        is True
+    )
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-02 11:45:00", tz=cal.tz), only_rth=True) is False
+
+    # Multiple post-market interruptions
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-03 11:35:00", tz=cal.tz)) is True
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-03 11:47:00", tz=cal.tz)) is False
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-03 12:00:00", tz=cal.tz)) is True
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-03 12:35:00", tz=cal.tz)) is False
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-03 12:50:00", tz=cal.tz)) is True
+
+    # Interruption straddling market_close stays closed until interruption_end_1
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-07 11:15:00", tz=cal.tz)) is True
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-07 11:25:00", tz=cal.tz)) is False
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-07 11:30:00", tz=cal.tz)) is False
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-07 11:35:00", tz=cal.tz)) is False
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-07 11:40:00", tz=cal.tz)) is True
+
+    # Interruption starting at exact market_close
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-08 11:29:00", tz=cal.tz)) is True
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-08 11:30:00", tz=cal.tz)) is False
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-08 11:30:00", tz=cal.tz), include_close=True) is True
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-08 11:35:00", tz=cal.tz)) is False
+    assert cal.open_at_time(sched, pd.Timestamp("2014-07-08 11:45:00", tz=cal.tz)) is True
+
+    # Schedule containing only market_close and post with a post-market interruption
+    post_only_sched = cal.schedule(
+        "2014-07-02", "2014-07-03", market_times=["market_close", "post"], interruptions=True, tz=cal.tz
+    )
+    assert cal.open_at_time(post_only_sched, pd.Timestamp("2014-07-02 11:30:00", tz=cal.tz)) is True
+    assert cal.open_at_time(post_only_sched, pd.Timestamp("2014-07-02 11:45:00", tz=cal.tz)) is True
+    assert cal.open_at_time(post_only_sched, pd.Timestamp("2014-07-02 12:05:00", tz=cal.tz)) is False
+    assert cal.open_at_time(post_only_sched, pd.Timestamp("2014-07-02 12:20:00", tz=cal.tz)) is True
+
+    # A non-interruption market time between market_close and post keeps market_close as a close
+    cal.add_time("post_open", time(11, 50), opens=True)
+    pause_sched = cal.schedule("2014-07-02", "2014-07-03", market_times="all", interruptions=True, tz=cal.tz)
+    assert cal.open_at_time(pause_sched, pd.Timestamp("2014-07-02 11:30:00", tz=cal.tz)) is False
+    assert cal.open_at_time(pause_sched, pd.Timestamp("2014-07-02 11:40:00", tz=cal.tz)) is False
+    assert cal.open_at_time(pause_sched, pd.Timestamp("2014-07-02 11:55:00", tz=cal.tz)) is True
+    assert cal.open_at_time(pause_sched, pd.Timestamp("2014-07-02 12:05:00", tz=cal.tz)) is False
+    assert cal.open_at_time(pause_sched, pd.Timestamp("2014-07-02 12:20:00", tz=cal.tz)) is True
 
 
 def test_is_open_now(patch_get_current_time):
