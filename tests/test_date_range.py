@@ -1,4 +1,5 @@
 import datetime
+import warnings
 
 import pandas as pd
 import pytest
@@ -1590,6 +1591,67 @@ def test_date_range_ignores_zero_periods_when_start_and_end_given():
         mcal.date_range(schedule, "1h", periods=0, **kwargs),
         mcal.date_range(schedule, "1h", periods=3, **kwargs),
     )
+
+
+def test_date_range_overnight_start_no_spurious_warning():
+    cal = mcal.get_calendar("CME_Equity")
+    schedule = cal.schedule("2024-01-02", "2024-01-03", tz="America/Chicago")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", InsufficientScheduleWarning)
+
+        # Start strictly inside the overnight first session (opens 2024-01-01 17:00-06:00)
+        result = mcal.date_range(schedule, "1h", start="2024-01-01 18:00")
+        assert result[0] == pd.Timestamp("2024-01-01 19:00:00", tz="America/Chicago")
+
+        # Start at exact overnight open
+        at_open = mcal.date_range(schedule, "1h", start="2024-01-01 17:00")
+        assert at_open[0] == pd.Timestamp("2024-01-01 18:00:00", tz="America/Chicago")
+
+        # Cross-timezone aware start inside the overnight first session (23:30 UTC == 17:30-06:00)
+        cross_tz = mcal.date_range(schedule, "1h", start=pd.Timestamp("2024-01-01 23:30", tz="UTC"))
+        assert cross_tz[0] == pd.Timestamp("2024-01-01 19:00:00", tz="America/Chicago")
+
+        # UTC-localized overnight schedule (opens 2024-01-01 23:00+00:00)
+        schedule_utc = cal.schedule("2024-01-02", "2024-01-03", tz="UTC")
+        result_utc = mcal.date_range(schedule_utc, "1h", start="2024-01-01 23:30")
+        assert result_utc[0] == pd.Timestamp("2024-01-02 01:00:00", tz="UTC")
+
+
+def test_date_range_overnight_start_before_open_warns():
+    cal = mcal.get_calendar("CME_Equity")
+    schedule = cal.schedule("2024-01-02", "2024-01-03", tz="America/Chicago")
+
+    # Start immediately before overnight open still warns and remains parseable
+    with pytest.warns(InsufficientScheduleWarning) as record:
+        mcal.date_range(schedule, "1h", start="2024-01-01 16:59")
+    assert parse_insufficient_schedule_warning(record[0].message) == (
+        True,
+        pd.Timestamp("2024-01-01"),
+        pd.Timestamp("2024-01-01"),
+    )
+
+    # Start at preceding midnight still warns
+    with pytest.warns(InsufficientScheduleWarning):
+        mcal.date_range(schedule, "1h", start="2024-01-01")
+
+    # Cross-timezone aware start before overnight open (22:59 UTC == 16:59-06:00) still warns
+    with pytest.warns(InsufficientScheduleWarning):
+        mcal.date_range(schedule, "1h", start=pd.Timestamp("2024-01-01 22:59", tz="UTC"))
+
+    # UTC-localized overnight schedule warns before 23:00+00:00
+    schedule_utc = cal.schedule("2024-01-02", "2024-01-03", tz="UTC")
+    with pytest.warns(InsufficientScheduleWarning):
+        mcal.date_range(schedule_utc, "1h", start="2024-01-01 22:59")
+
+    # Daytime calendar still allows midnight on first trading day without warning and warns before it
+    nyse_schedule = mcal.get_calendar("NYSE").schedule("2024-01-02", "2024-01-03", tz="America/New_York")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", InsufficientScheduleWarning)
+        mcal.date_range(nyse_schedule, "1h", start="2024-01-02")
+
+    with pytest.warns(InsufficientScheduleWarning):
+        mcal.date_range(nyse_schedule, "1h", start="2024-01-01 23:59")
 
 
 # region ---- ---- ---- Date Range HTF ---- ---- ----
