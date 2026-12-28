@@ -313,6 +313,67 @@ def test_session_list_gen(merge: bool):
     # endregion
 
 
+def test_date_range_missing_break_sessions_warn() -> None:
+    schedule = mcal.get_calendar("NYSE").schedule("2024-01-02", "2024-01-03")
+    expected_empty = pd.DatetimeIndex([], dtype="datetime64[ns, UTC]")
+
+    # Requesting break sessions on a schedule without break columns warns and returns empty
+    for session, expected_missing_cols in (
+        ("break", {"break_start", "break_end"}),
+        ("pre_break", {"break_start"}),
+        ("post_break", {"break_end"}),
+    ):
+        with pytest.warns(MissingSessionWarning) as record:
+            actual = mcal.date_range(schedule, "1h", session=session)
+        assert_index_equal(actual, expected_empty)
+        assert len(record) == 1
+        assert parse_missing_session_warning(record[0].message) == ({session}, expected_missing_cols)
+
+    # Requesting RTH alongside a missing break session warns for break while keeping RTH timestamps
+    expected_rth = mcal.date_range(schedule, "1h", session="RTH")
+    with pytest.warns(MissingSessionWarning) as record:
+        actual = mcal.date_range(schedule, "1h", session=["RTH", "break"])
+    assert_index_equal(actual, expected_rth)
+    assert len(record) == 1
+    assert parse_missing_session_warning(record[0].message) == ({"break"}, {"break_start", "break_end"})
+
+    # Partial break columns keep satisfiable sessions and warn for missing ones
+    partial_cols = {"market_open", "break_start", "market_close"}
+    with pytest.warns(MissingSessionWarning) as record:
+        session_pairs, masked = _make_session_list(partial_cols, ["pre_break", "break", "post_break"], True)
+    assert session_pairs == [("market_open", "break_start")]
+    assert masked is False
+    assert len(record) == 1
+    assert parse_missing_session_warning(record[0].message) == ({"break", "post_break"}, {"break_end"})
+
+
+def test_date_range_closed_missing_open_reports_market_open() -> None:
+    schedule = mcal.get_calendar("NYSE").schedule("2024-01-02", "2024-01-03")
+    no_open = schedule[["market_close"]]
+    expected_empty = pd.DatetimeIndex([], dtype="datetime64[ns, UTC]")
+
+    # Closed sessions report the public 'market_open' column name rather than internal 'market_open_wrap'
+    for session in ("closed", "closed_masked"):
+        with pytest.warns(MissingSessionWarning) as record:
+            actual = mcal.date_range(no_open, "1h", session=session)
+        assert_index_equal(actual, expected_empty)
+        assert len(record) == 1
+        assert parse_missing_session_warning(record[0].message) == ({"closed"}, {"market_open"})
+
+    # Missing both open and close reports both public column names
+    with pytest.warns(MissingSessionWarning) as record:
+        session_pairs, masked = _make_session_list(set(), "closed", True)
+    assert session_pairs == []
+    assert masked is False
+    assert len(record) == 1
+    assert parse_missing_session_warning(record[0].message) == ({"closed"}, {"market_open", "market_close"})
+
+    # Internal _wrap columns are not leaked back into the caller's columns set
+    cols = {"market_open", "market_close"}
+    _make_session_list(cols, "closed", True)
+    assert cols == {"market_open", "market_close"}
+
+
 def test_session_list_merge_adj():
     # Only Generating Session Lists and Making sure adjacent sessions merge
     schedule = pd.DataFrame(
