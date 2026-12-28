@@ -895,7 +895,7 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
         :return: schedule DataFrame
         """
 
-        days = pd.DatetimeIndex(days).normalize().tz_localize(None)
+        days = pd.DatetimeIndex(days).tz_localize(None).normalize()
 
         # Setup all valid trading days and the requested market_times
         if market_times is None:
