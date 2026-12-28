@@ -181,7 +181,6 @@ class TradingCalendar(MarketCalendar):
                 )
             cls._FINALIZE_TRADING_CALENDAR = False
 
-        self.__init__(*args, **kwargs)
         return self
 
     def __init__(self, open_time: Any | None = None, close_time: Any | None = None) -> None:
