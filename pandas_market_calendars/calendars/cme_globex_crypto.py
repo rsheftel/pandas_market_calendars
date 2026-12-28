@@ -58,18 +58,6 @@ class CMEGlobexCryptoExchangeCalendar(CMEGlobexBaseExchangeCalendar):
                 dt.time(16, tzinfo=ZoneInfo("America/Chicago")),
             ),
         ),
-        "break_start": (
-            (
-                None,
-                dt.time(16, tzinfo=ZoneInfo("America/Chicago")),
-            ),
-        ),
-        "break_end": (
-            (
-                None,
-                dt.time(17, tzinfo=ZoneInfo("America/Chicago")),
-            ),
-        ),
     }
 
     @property
