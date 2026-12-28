@@ -13,6 +13,7 @@ from pandas.tseries.holiday import Holiday, next_monday
 from pandas.tseries.offsets import CustomBusinessDay
 
 from pandas_market_calendars.holidays.cn import all_holidays as cn_holidays
+from pandas_market_calendars.holidays.taifex import SATURDAY_SESSIONS
 from pandas_market_calendars.market_calendar import HolidayCalendar, MarketCalendar
 
 
@@ -115,6 +116,9 @@ MIRROR_ADHOC_HOLIDAYS = {
         pd.Timestamp("2011-10-31"),
     ],
 }
+
+# exchange_calendars has no Saturday sessions for XTAI. TWSE traded on make-up Saturdays until the end of 2018.
+MIRROR_ADHOC_SESSIONS = {"XTAI": SATURDAY_SESSIONS}
 
 # Constitution Day is a Korean public holiday again from 2026, and exchange_calendars does not have it yet. When July 17
 # is a Saturday or Sunday, the first day after it that is not a holiday is a substitute holiday. No other Korean public
@@ -223,6 +227,10 @@ class TradingCalendar(MarketCalendar):
         if extra is None:
             return adhoc_holidays
         return list(adhoc_holidays) + extra
+
+    @property
+    def adhoc_sessions(self) -> list[Any]:
+        return list(MIRROR_ADHOC_SESSIONS.get(self.name, []))
 
     @property
     def special_opens(self) -> list[Any]:

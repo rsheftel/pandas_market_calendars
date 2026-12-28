@@ -8,6 +8,7 @@ calendars reuse the XTAI holiday rules of exchange_calendars. This module holds 
   NEXT trading day, so 2017-05-16 is the first trading day with one.
 * Closures missing from XTAI. TAIFEX's and TWSE's daily data agree on every trading day since 1998-07-21; these are
   the weekdays since 2002 on which both were closed but XTAI is open, plus the announced 2027 closures XTAI lacks.
+* Make-up Saturdays with a regular session. TWSE and TAIFEX traded on them until the end of 2018.
 * Trading days since 2017-05-16 that had no after-hours session.
 
 All dates were checked against TAIFEX's daily TX data (https://www.taifex.com.tw/cht/3/dlFutDailyMarketView),
@@ -38,10 +39,39 @@ TAIFEX_ADHOC_CLOSURES = [
     Timestamp("2027-12-24"),  # Constitution Day (Saturday 2027-12-25) observed
 ]
 
-# Trading days since AFTER_HOURS_FROM without an after-hours session on the evening before. Until 2018 TAIFEX
-# traded on Saturday make-up workdays: the Friday evening session counted toward the Saturday, and nothing ran
-# on the Saturday evening, so the following Monday had no after-hours session. Saturday sessions themselves
-# cannot be modelled with a Monday-Friday weekmask.
+# Saturdays since 2001 on which TWSE and TAIFEX traded to make up for a bridge holiday. The last one was 2018-12-22: from
+# 2019-01-01 there is no trading on make-up workdays (https://www.twse.com.tw/zh/about/company/history.html). TWSE's days
+# are in its daily trading summary, one month per page:
+# https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?date=20181201&response=json
+SATURDAY_SESSIONS = [
+    Timestamp("2006-10-14"),
+    Timestamp("2007-03-03"),
+    Timestamp("2007-04-14"),
+    Timestamp("2007-06-23"),
+    Timestamp("2007-09-29"),
+    Timestamp("2009-01-10"),
+    Timestamp("2009-01-17"),
+    Timestamp("2009-06-06"),
+    Timestamp("2010-02-06"),
+    Timestamp("2012-02-04"),
+    Timestamp("2012-03-03"),
+    Timestamp("2012-12-22"),
+    Timestamp("2013-02-23"),
+    Timestamp("2013-09-14"),
+    Timestamp("2014-12-27"),
+    Timestamp("2016-01-30"),
+    Timestamp("2016-06-04"),
+    Timestamp("2016-09-10"),
+    Timestamp("2017-02-18"),
+    Timestamp("2017-06-03"),
+    Timestamp("2017-09-30"),
+    Timestamp("2018-03-31"),
+    Timestamp("2018-12-22"),
+]
+
+# Trading days since AFTER_HOURS_FROM without an after-hours session on the evening before. On the make-up Saturdays
+# of 2017 and 2018 the Friday evening session counted toward the Saturday, and nothing ran on the Saturday evening,
+# so the following Monday had no after-hours session.
 NO_AFTER_HOURS = [
     Timestamp("2017-06-05"),  # Monday after the Saturday session on 2017-06-03
     Timestamp("2017-10-02"),  # Monday after the Saturday session on 2017-09-30
