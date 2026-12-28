@@ -72,14 +72,17 @@ class IEXExchangeCalendar(NYSEExchangeCalendar):
         month_anchor: u.Month_Anchor = "JAN",
     ) -> DatetimeIndex:
         start, end, periods = u._error_check_htf_range(start, end, periods)
+        iex_open = Timestamp("2013-08-25")
 
-        # Cap Beginning and end dates to the opening date of IEX
+        if end is not None and end < iex_open:
+            u._standardize_htf_freq(frequency)
+            return DatetimeIndex([], dtype="datetime64[ns]")
+
+        # Floor start to IEX's opening date so pre-launch ranges begin at launch
         if start is not None:
-            start = max(start, Timestamp("2013-08-25"))
-        if end is not None:
-            end = max(end, Timestamp("2013-08-25"))
+            start = max(start, iex_open)
 
-        return u.date_range_htf(
+        dates = u.date_range_htf(
             self.holidays(),
             frequency,
             start,
@@ -89,3 +92,4 @@ class IEXExchangeCalendar(NYSEExchangeCalendar):
             day_anchor=day_anchor,
             month_anchor=month_anchor,
         )
+        return dates[dates >= iex_open]
