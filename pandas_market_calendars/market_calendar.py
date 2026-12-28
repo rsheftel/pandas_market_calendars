@@ -1021,13 +1021,17 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
         :param only_rth: whether to ignore columns that are before market_open or after market_close. If true,
             include_close will be referring to market_close.
         :return: True if the timestamp is a valid open date and time, False if not
+        :raises ValueError: if `timestamp` is NaT or outside the schedule range, if `schedule` has no trading days
+            or no valid market time columns, or if `only_rth=True` and `market_open` or `market_close` is missing.
         """
         timestamp = pd.Timestamp(timestamp)
+        if pd.isna(timestamp):
+            raise ValueError("The provided timestamp cannot be NaT")
         with contextlib.suppress(TypeError):
             timestamp = timestamp.tz_localize("UTC")
 
         cols = schedule.columns
-        interrs = cols.str.startswith("interruption_")
+        interrs = pd.Index([], dtype=bool) if cols.empty else cols.str.startswith("interruption_")
         if not (cols.isin(self._oc_market_times) | interrs).all():
             raise ValueError(
                 "You seem to be using a schedule that isn't based on the market_times, "
@@ -1036,8 +1040,12 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
 
         if only_rth:
             lowest, highest = "market_open", "market_close"
+            if lowest not in cols or highest not in cols:
+                raise ValueError("only_rth=True requires 'market_open' and 'market_close' columns in the schedule")
         else:
             cols = cols[~interrs]
+            if cols.empty:
+                raise ValueError("The schedule must contain at least one non-interruption market_time column")
             ix = cols.map(self._oc_market_times.index)
             lowest, highest = cols[ix == ix.min()][0], cols[ix == ix.max()][0]
 
