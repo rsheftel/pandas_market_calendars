@@ -17,6 +17,7 @@ def test_names(name):
     calendar = mcal.get_calendar(name)
     assert isinstance(calendar, LMEExchangeCalendar)
     assert calendar.name == "LME"
+    assert calendar.full_name == "London Metal Exchange"
     assert str(calendar.tz) == "Europe/London"
 
 
