@@ -245,14 +245,9 @@ USBlackFridayInOrAfter1993 = Holiday(
     start_date=Timestamp("1993-01-01"),
     offset=[DateOffset(weekday=TH(4)), Day(1)],
 )
-BattleOfGettysburg = Holiday(
-    # All of the floor traders in Chicago were sent to PA
-    "Markets were closed during the battle of Gettysburg",
-    month=7,
-    day=(1, 2, 3),
-    start_date=Timestamp("1863-07-01"),
-    end_date=Timestamp("1863-07-03"),
-)
+# All of the floor traders in Chicago were sent to PA
+# Markets were closed during the battle of Gettysburg
+BattleOfGettysburg = date_range("1863-07-01", "1863-07-03", tz="UTC")
 
 # http://www.tradingtheodds.com/nyse-full-day-closings/
 November29BacklogRelief = [
