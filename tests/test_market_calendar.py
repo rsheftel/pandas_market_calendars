@@ -1700,6 +1700,60 @@ def test_adhoc_sessions():
     assert sched.loc["2023-11-13", "market_open"] == pd.Timestamp("2023-11-13 09:15", tz="Asia/Calcutta")
 
 
+def test_schedule_from_days_unsorted_special_dates():
+    nyse = NYSEExchangeCalendar()
+
+    # Reversed days where days[0] > days[-1] must still apply early closes
+    reversed_days = pd.DatetimeIndex(["2024-07-05", "2024-07-03"])
+    result = nyse.schedule_from_days(reversed_days, tz="America/New_York")
+    expected = nyse.schedule_from_days(reversed_days.sort_values(), tz="America/New_York").loc[reversed_days]
+    assert_frame_equal(result, expected)
+    assert result.loc["2024-07-03", "market_close"] == pd.Timestamp("2024-07-03 13:00", tz="America/New_York")
+
+    # Unsorted days where days[0] < days[-1] but special dates fall outside [days[0], days[-1]]
+    out_of_bounds_days = pd.DatetimeIndex(["2024-07-05", "2024-07-03", "2024-11-29", "2024-07-08"])
+    result_all = nyse.schedule_from_days(out_of_bounds_days, tz="America/New_York", market_times="all")
+    expected_all = nyse.schedule_from_days(
+        out_of_bounds_days.sort_values(), tz="America/New_York", market_times="all"
+    ).loc[out_of_bounds_days]
+    assert_frame_equal(result_all, expected_all)
+    assert result_all.loc["2024-07-03", "market_close"] == pd.Timestamp("2024-07-03 13:00", tz="America/New_York")
+    assert result_all.loc["2024-11-29", "market_close"] == pd.Timestamp("2024-11-29 13:00", tz="America/New_York")
+
+    # Unsorted days containing a late open (NYSE 2002-09-11 opened at 12:00 ET)
+    late_open_days = pd.DatetimeIndex(["2002-09-12", "2002-09-11", "2002-09-13"])
+    late_open_result = nyse.schedule_from_days(late_open_days, tz="America/New_York")
+    late_open_expected = nyse.schedule_from_days(late_open_days.sort_values(), tz="America/New_York").loc[
+        late_open_days
+    ]
+    assert_frame_equal(late_open_result, late_open_expected)
+    assert late_open_result.loc["2002-09-11", "market_open"] == pd.Timestamp("2002-09-11 12:00", tz="America/New_York")
+
+    # Unsorted days with both late open, early close, breaks, and force_special_times modes
+    brk_cal = FakeBreakCalendar()
+    brk_days = pd.DatetimeIndex(["2016-12-30", "2016-12-28", "2016-12-29"])
+    for force_special_times in (True, False, None):
+        brk_result = brk_cal.schedule_from_days(
+            brk_days,
+            tz="America/New_York",
+            market_times="all",
+            force_special_times=force_special_times,
+        )
+        brk_expected = brk_cal.schedule_from_days(
+            brk_days.sort_values(),
+            tz="America/New_York",
+            market_times="all",
+            force_special_times=force_special_times,
+        ).loc[brk_days]
+        assert_frame_equal(brk_result, brk_expected)
+
+    # Unsorted days with interruptions align correctly
+    intr_days = pd.DatetimeIndex(["2010-01-13", "2010-01-11", "2010-01-12"])
+    intr_result = brk_cal.schedule_from_days(intr_days, interruptions=True)
+    intr_expected = brk_cal.schedule_from_days(intr_days.sort_values(), interruptions=True).loc[intr_days]
+    assert_frame_equal(intr_result, intr_expected)
+
+
 if __name__ == "__main__":
     test_open_at_time()
     # test_ec_property()
