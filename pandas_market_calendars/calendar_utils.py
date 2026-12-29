@@ -512,6 +512,7 @@ def _make_session_list(
     session_times = []
     missing_cols = set()
     missing_sess = set()
+    columns = set(columns)
     sessions = {sessions} if isinstance(sessions, str) else set(sessions)
 
     if len(extras := sessions.difference(set(SESSIONS.__args__))) > 0:
@@ -533,7 +534,7 @@ def _make_session_list(
             session_times.extend(parts)
         else:
             missing_sess.update({session})
-            missing_cols.update(set(parts) - columns)
+            missing_cols.update(col.removesuffix("_wrap") for col in set(parts) - columns)
 
     # Append session_start, session_end for each desired session *in session order*
     _extend_statement("pre", ("pre", "market_open"))
@@ -541,11 +542,11 @@ def _make_session_list(
         # If the schedule has breaks then sub-divide RTH into pre & post break sessions
         if "RTH" in sessions:
             sessions = sessions - {"RTH"} | {"pre_break", "post_break"}
-        _extend_statement("pre_break", ("market_open", "break_start"))
-        _extend_statement("break", ("break_start", "break_end"))
-        _extend_statement("post_break", ("break_end", "market_close"))
     else:
         _extend_statement("RTH", ("market_open", "market_close"))
+    _extend_statement("pre_break", ("market_open", "break_start"))
+    _extend_statement("break", ("break_start", "break_end"))
+    _extend_statement("post_break", ("break_end", "market_close"))
     _extend_statement("post", ("market_close", "post"))
 
     # Closed can mean [close, open], [close, pre], [pre, post], or [post, open] Adjust accordingly
