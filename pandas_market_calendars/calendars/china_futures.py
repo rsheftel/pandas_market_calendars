@@ -166,10 +166,11 @@ class ChinaFuturesNightSessionCalendar(ChinaFuturesBaseCalendar, ABC):
 
     @property
     def special_night_close_adhoc(self) -> list[Any]:
-        _, mondays = self._night_session_dates()
-        # Use the closing rule in force on each trading Monday, shifted two days
-        # back to Friday evening or Saturday morning. Take the newest dates first.
-        closes = []
+        day_only, mondays = self._night_session_dates()
+        # Conform day-session-only dates to the 09:00 open, and use the closing
+        # rule in force on each trading Monday shifted two days back to Friday
+        # evening or Saturday morning. Take the newest dates first.
+        closes: list[Any] = [(time(9), day_only)]
         for entry in reversed(self.regular_market_times["night_close"]):
             start, close = entry[:2]
             first = 0 if start is None else mondays.searchsorted(pd.Timestamp(start))

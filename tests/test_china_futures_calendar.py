@@ -319,3 +319,58 @@ def test_first_base_metals_night_closes_on_saturday() -> None:
 def test_schedule_tz_argument():
     sched = SHFEBaseMetalsCalendar().schedule("2026-10-27", "2026-10-27", tz="Asia/Shanghai")
     assert sched.iloc[0]["market_open"] == datetime.datetime(2026, 10, 26, 21, tzinfo=SH)
+
+
+@pytest.mark.parametrize(
+    "calendar_name, trading_date",
+    [
+        ("SHFE_CU", "2024-01-02"),  # Tuesday after New Year's Day (offset=0)
+        ("SHFE_AU", "2024-01-02"),  # Tuesday after New Year's Day (offset=0, 02:30 close)
+        ("SHFE_RB", "2024-01-02"),  # Tuesday after New Year's Day (offset=-1)
+        ("DCE_I", "2024-01-02"),  # Tuesday after New Year's Day (offset=-1)
+        ("SHFE_CU", "2026-01-05"),  # Monday after New Year closure (offset=0)
+        ("SHFE_RB", "2026-01-05"),  # Monday after New Year closure (offset=-1)
+        ("DCE_P", "2015-05-04"),  # Monday after Labour Day during historical offset=0 era
+        ("SHFE_CU", "2020-02-03"),  # 2020 night-session suspension start (Monday, offset=0)
+        ("SHFE_RB", "2020-05-06"),  # 2020 night-session suspension end (Wednesday, offset=-1)
+    ],
+)
+def test_day_only_night_close_conforms_without_forcing(calendar_name: str, trading_date: str) -> None:
+    cal = mcal.get_calendar(calendar_name)
+    expected_dt = sh(f"{trading_date} 09:00")
+
+    unforced = cal.schedule(trading_date, trading_date, tz=SH, market_times="all", force_special_times=False)
+    without_open = cal.schedule(trading_date, trading_date, tz=SH, start="night_close")
+    close_on = cal.get_time_on("night_close", trading_date)
+
+    assert close_on == datetime.time(9, 0, tzinfo=SH)
+    assert unforced.loc[trading_date, "market_open"] == expected_dt
+    assert unforced.loc[trading_date, "night_close"] == expected_dt
+    assert unforced.loc[trading_date, "day_open"] == expected_dt
+    assert without_open.loc[trading_date, "night_close"] == expected_dt
+
+
+@pytest.mark.parametrize(
+    "calendar_name, trading_date, expected_time, expected_dt",
+    [
+        ("SHFE_CU", "2024-01-03", datetime.time(1, 0, tzinfo=SH), "2024-01-03 01:00"),
+        ("SHFE_RB", "2024-01-03", datetime.time(23, 0, tzinfo=SH), "2024-01-02 23:00"),
+        ("SHFE_CU", "2024-01-08", datetime.time(1, 0, tzinfo=SH), "2024-01-06 01:00"),
+        ("SHFE_RB", "2024-01-08", datetime.time(23, 0, tzinfo=SH), "2024-01-05 23:00"),
+        ("SHFE_CU", "2020-05-07", datetime.time(1, 0, tzinfo=SH), "2020-05-07 01:00"),
+        ("SHFE_RB", "2020-05-07", datetime.time(23, 0, tzinfo=SH), "2020-05-06 23:00"),
+    ],
+)
+def test_regular_and_monday_night_close_preserved_without_forcing(
+    calendar_name: str,
+    trading_date: str,
+    expected_time: datetime.time,
+    expected_dt: str,
+) -> None:
+    cal = mcal.get_calendar(calendar_name)
+
+    unforced = cal.schedule(trading_date, trading_date, tz=SH, market_times="all", force_special_times=False)
+    close_on = cal.get_time_on("night_close", trading_date)
+
+    assert close_on == expected_time
+    assert unforced.loc[trading_date, "night_close"] == sh(expected_dt)
