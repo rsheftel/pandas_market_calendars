@@ -463,6 +463,99 @@ def test_juneteenth():
     assert pd.Timestamp("6/19/2023", tz="UTC") not in good_dates
 
 
+def test_date_range_htf_zero_periods():
+    nyse = NYSEExchangeCalendar()
+    expected = pd.DatetimeIndex([], dtype="datetime64[ns]")
+
+    # Modern end date with periods=0 across daily and higher frequencies
+    for freq in ("1D", "10D", pd.Timedelta("3D"), 86400, "1W", "1M", "1Q", "1Y"):
+        assert_index_equal(nyse.date_range_htf(freq, end="2024-01-10", periods=0), expected)
+
+    # Pre-1952 start/end dates with periods=0
+    for freq in ("1D", "100D", "1W", "1M"):
+        assert_index_equal(nyse.date_range_htf(freq, start="1950-01-03", periods=0), expected)
+        assert_index_equal(nyse.date_range_htf(freq, start="1952-05-24", periods=0), expected)
+        assert_index_equal(nyse.date_range_htf(freq, end="1950-01-10", periods=0), expected)
+        assert_index_equal(nyse.date_range_htf(freq, end="1952-09-29", periods=0), expected)
+
+    # Invalid frequencies still raise ValueError when periods=0
+    for invalid_freq in ("", "1h", "-1D"):
+        with pytest.raises(ValueError):
+            nyse.date_range_htf(invalid_freq, end="2024-01-10", periods=0)
+
+    # periods=0 is ignored when both start and end are provided
+    assert_index_equal(
+        nyse.date_range_htf("100D", start="1952-05-24", end="1953-01-01", periods=0),
+        nyse.date_range_htf("100D", start="1952-05-24", end="1953-01-01"),
+    )
+
+
+def test_date_range_htf_daily_stride_across_1952_crossover():
+    nyse = NYSEExchangeCalendar()
+    all_days = nyse.valid_days("1951-01-01", "1954-12-31").tz_localize(None).as_unit("ns")
+
+    # Starting on the last trading Saturday (1952-05-24) with a 100-day stride
+    sat_tail = all_days[all_days >= pd.Timestamp("1952-05-24")]
+    assert_index_equal(
+        nyse.date_range_htf("100D", start="1952-05-24", periods=2),
+        sat_tail[::100][:2],
+    )
+    assert_index_equal(
+        nyse.date_range_htf("100D", start="1952-05-24", periods=3),
+        sat_tail[::100][:3],
+    )
+    assert_index_equal(
+        nyse.date_range_htf("100D", start="1952-05-24", end="1953-01-01"),
+        sat_tail[sat_tail <= pd.Timestamp("1953-01-01")][::100],
+    )
+    assert_index_equal(
+        nyse.date_range_htf(pd.Timedelta("100D"), start="1952-05-24", periods=2),
+        sat_tail[::100][:2],
+    )
+    assert_index_equal(
+        nyse.date_range_htf(100 * 86400, start="1952-05-24", periods=2),
+        sat_tail[::100][:2],
+    )
+
+    # Starting on weekdays before pre-1952 trading Saturdays preserves Saturday counts
+    for start, stride in (("1952-05-23", 100), ("1952-01-02", 250)):
+        tail = all_days[all_days >= pd.Timestamp(start)]
+        assert_index_equal(
+            nyse.date_range_htf(f"{stride}D", start=start, periods=2),
+            tail[::stride][:2],
+        )
+        assert_index_equal(
+            nyse.date_range_htf(f"{stride}D", start=start, end="1953-06-01"),
+            tail[tail <= pd.Timestamp("1953-06-01")][::stride],
+        )
+
+    # Backward ranges crossing 1952 exclude post-1952 Saturdays and include pre-1952 Saturdays
+    for end, stride, periods in (
+        ("1952-12-01", 100, 2),
+        ("1952-12-01", 50, 3),
+        ("1952-09-30", 100, 2),
+        ("1952-09-30", 3, 4),
+    ):
+        head = all_days[all_days <= pd.Timestamp(end)]
+        expected = head[::-1][::stride][:periods][::-1]
+        assert_index_equal(
+            nyse.date_range_htf(f"{stride}D", end=end, periods=periods),
+            expected,
+        )
+
+    # Boundary dates adjacent to the 1952-09-29 crossover
+    for start in ("1952-09-27", "1952-09-29"):
+        window = all_days[(all_days >= pd.Timestamp(start)) & (all_days <= pd.Timestamp("1952-10-15"))]
+        assert_index_equal(nyse.date_range_htf("3D", start=start, end="1952-10-15"), window[::3])
+        assert_index_equal(nyse.date_range_htf("5D", start=start, end="1952-10-15"), window[::5])
+
+    # Large stride exceeding remaining post-1952 range returns only the pre-1952 date without overflow
+    assert_index_equal(
+        nyse.date_range_htf("100000D", start="1952-05-24", end="1953-01-01"),
+        pd.DatetimeIndex(["1952-05-24"], dtype="datetime64[ns]"),
+    )
+
+
 if __name__ == "__main__":
     print("runing open")
     test_days_at_time_open()
