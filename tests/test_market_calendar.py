@@ -13,6 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import pickle
+import warnings
 from datetime import time
 from itertools import chain
 from zoneinfo import ZoneInfo
@@ -394,6 +395,123 @@ def test_add_change_remove_time_w_open_close_map():
     # Incorrect opens argument
     with pytest.raises(ValueError):
         cal.change_time("market_close", time(15), opens=2)
+
+
+def test_discontinued_market_times_preserved_across_time_mutations():
+    class DiscontinuedCalendar(FakeBreakCalendar):
+        regular_market_times = {
+            "market_open": ((None, time(9, 30)),),
+            "market_close": ((None, time(16, 0)),),
+            "break_start": ((None, time(12, 0)), ("2000-05-22", None)),
+            "break_end": ((None, time(13, 0)), ("2000-05-22", None)),
+        }
+
+    try:
+        # Initial construction records discontinued times and emits a warning
+        with pytest.warns(UserWarning, match="are discontinued"):
+            cal = DiscontinuedCalendar()
+        assert cal.discontinued_market_times == {
+            "break_start": "2000-05-22",
+            "break_end": "2000-05-22",
+        }
+        assert cal.has_discontinued
+        assert cal.is_discontinued("break_start")
+        assert cal.is_discontinued("break_end")
+
+        # Changing an unrelated time preserves existing discontinued times
+        cal.change_time("market_open", time(9, 0))
+        assert cal.discontinued_market_times == {
+            "break_start": "2000-05-22",
+            "break_end": "2000-05-22",
+        }
+
+        # Adding an unrelated regular time preserves existing discontinued times
+        cal.add_time("pre", time(8, 0))
+        assert cal.discontinued_market_times == {
+            "break_start": "2000-05-22",
+            "break_end": "2000-05-22",
+        }
+
+        # Adding a newly discontinued time keeps prior discontinued times
+        cal.add_time("post", ((None, time(17, 0)), ("2020-01-01", None)))
+        assert cal.discontinued_market_times == {
+            "break_start": "2000-05-22",
+            "break_end": "2000-05-22",
+            "post": "2020-01-01",
+        }
+
+        # Removing an unrelated time preserves all discontinued times
+        cal.remove_time("pre")
+        assert cal.discontinued_market_times == {
+            "break_start": "2000-05-22",
+            "break_end": "2000-05-22",
+            "post": "2020-01-01",
+        }
+
+        # Explicitly replacing a discontinued time with a new discontinued date updates only that key
+        cal.change_time("break_start", ((None, time(12, 15)), ("2005-01-01", None)))
+        assert cal.discontinued_market_times == {
+            "break_end": "2000-05-22",
+            "post": "2020-01-01",
+            "break_start": "2005-01-01",
+        }
+
+        # Explicitly replacing a discontinued time with an active time clears only that key
+        cal.change_time("break_start", time(12, 30))
+        assert not cal.is_discontinued("break_start")
+        assert cal.discontinued_market_times == {
+            "break_end": "2000-05-22",
+            "post": "2020-01-01",
+        }
+
+        # Removing one discontinued time keeps the remaining discontinued times
+        cal.remove_time("break_end")
+        assert not cal.is_discontinued("break_end")
+        assert cal.discontinued_market_times == {"post": "2020-01-01"}
+        assert cal.has_discontinued
+
+        # Re-adding a previously removed discontinued time as active stays non-discontinued
+        cal.add_time("break_end", time(13, 30))
+        assert not cal.is_discontinued("break_end")
+        assert cal.discontinued_market_times == {"post": "2020-01-01"}
+
+        # Removing the last discontinued time clears discontinued_market_times
+        cal.remove_time("post")
+        assert cal.discontinued_market_times == {}
+        assert not cal.has_discontinued
+
+        # Constructor open_time and close_time overrides preserve discontinued times
+        cal_override = DiscontinuedCalendar(open_time=time(9, 0), close_time=time(15, 30))
+        assert cal_override.discontinued_market_times == {
+            "break_start": "2000-05-22",
+            "break_end": "2000-05-22",
+        }
+
+        # Removing one discontinued time on an uncustomized calendar does not re-warn
+        with pytest.warns(UserWarning, match="are discontinued"):
+            cal_remove = DiscontinuedCalendar()
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            cal_remove.remove_time("break_start")
+        assert cal_remove.discontinued_market_times == {"break_end": "2000-05-22"}
+        assert cal_remove.has_discontinued
+
+        # discontinued_market_times remains a ProtectedDict after mutations
+        with pytest.raises(TypeError):
+            cal_remove.discontinued_market_times["break_end"] = "2001-01-01"
+    finally:
+        del DiscontinuedCalendar._regmeta_class_registry["DiscontinuedCalendar"]
+
+    # Built-in XKRX calendar preserves break_end after removing break_start
+    with pytest.warns(UserWarning, match="are discontinued"):
+        xkrx = get_calendar("XKRX")
+    expected_date = xkrx.discontinued_market_times["break_end"]
+    xkrx.remove_time("break_start")
+    assert xkrx.discontinued_market_times == {"break_end": expected_date}
+    assert xkrx.has_discontinued
+    xkrx.remove_time("break_end")
+    assert xkrx.discontinued_market_times == {}
+    assert not xkrx.has_discontinued
 
 
 def test_open_close_map():
