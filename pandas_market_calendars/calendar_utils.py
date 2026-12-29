@@ -844,7 +844,15 @@ def _calc_time_series(
     num_bars = _num_bars_ltf(session_times, timestep, closed)
 
     if periods is not None:
-        sessions_to_keep = _course_trim_to_period_count(num_bars, periods, end is not None)
+        period_counts = num_bars
+        if force_close and closed != "right":
+            # Left labels gain the forced close. Count a shared boundary only in the first session visited.
+            if end is None:
+                shared = session_times.start.eq(session_times.end.shift())
+            else:
+                shared = session_times.end.eq(session_times.start.shift(-1))
+            period_counts = num_bars + (closed == "left") - shared
+        sessions_to_keep = _course_trim_to_period_count(period_counts, periods, end is not None)
         num_bars = num_bars[sessions_to_keep]
         session_times = session_times[sessions_to_keep]
 

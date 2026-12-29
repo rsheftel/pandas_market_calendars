@@ -1037,6 +1037,28 @@ def test_date_range_start_end(tz):
     )
 
 
+@pytest.mark.parametrize("closed", ["both", None])
+def test_date_range_periods_count_shared_boundaries_once(closed: str | None) -> None:
+    schedule = mcal.get_calendar("24/7").schedule("2024-06-01", "2024-06-03")
+    expected = pd.date_range("2024-06-01", "2024-06-04", freq="6h", tz="UTC")
+
+    # Each day has five labels, but two consecutive days only have nine distinct timestamps.
+    assert_index_equal(mcal.date_range(schedule, "6h", closed=closed, periods=10), expected[:10])
+    assert_index_equal(mcal.date_range(schedule, "6h", closed=closed, periods=10, end=expected[-1]), expected[-10:])
+    with pytest.warns(InsufficientScheduleWarning):
+        assert_index_equal(mcal.date_range(schedule, "6h", closed=closed, periods=14), expected)
+
+
+@pytest.mark.filterwarnings("error")
+def test_date_range_periods_include_forced_close_on_left() -> None:
+    expected = pd.DatetimeIndex(["2024-01-03 09:30", "2024-01-03 10:30", "2024-01-03 11:00"], tz="UTC")
+    schedule = pd.DataFrame(
+        {"market_open": expected[:1], "market_close": expected[-1:]}, index=pd.DatetimeIndex(["2024-01-03"])
+    )
+
+    assert_index_equal(mcal.date_range(schedule, "1h", closed="left", periods=3), expected)
+
+
 def test_date_range_end_aligns_to_last_session():
     # The DST change moves the 2020-03-09 open from 14:30 to 13:30 UTC, so the 2h grid of the
     # first session no longer lines up with the grid of the last one
