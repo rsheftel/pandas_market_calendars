@@ -47,6 +47,7 @@ from .calendars.hose import HOSEExchangeCalendar
 from .calendars.ice import ICEExchangeCalendar
 from .calendars.iex import IEXExchangeCalendar
 from .calendars.jpx import JPXExchangeCalendar
+from .calendars.lme import LMEExchangeCalendar
 from .calendars.lse import LSEExchangeCalendar
 from .calendars.nyse import NYSEExchangeCalendar
 from .calendars.ose import OSEExchangeCalendar

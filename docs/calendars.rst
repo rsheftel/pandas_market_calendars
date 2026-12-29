@@ -41,6 +41,7 @@ CME        CME Globex Crypto     CMEGlobexCryptoExchangeCalendar   Yes          
 CME        CMEGlobex_Grains      CMEGlobexGrainsExchangeCalendar   Yes          rundef
 EUREX      EUREX_Bond            EUREXFixedIncomeCalendar          Yes          rundef
 EUREX      EUREX_PrePost         EUREXPrePostExchangeCalendar      Yes          rsheftel
+LME        LME                   LMEExchangeCalendar               Yes          yangodds
 SHFE       SHFE                  SHFEExchangeCalendar              Yes          yangodds
 SHFE       SHFE_BaseMetals       SHFEBaseMetalsCalendar            Yes          yangodds
 SHFE       SHFE_PreciousMetals   SHFEPreciousMetalsCalendar        Yes          yangodds
