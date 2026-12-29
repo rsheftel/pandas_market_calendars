@@ -1184,6 +1184,19 @@ def test_date_range_closed_masked_split_ends_at_midnight_on_dst_change_day():
     assert pd.Timestamp("2026-11-02 00:00", tz=tz) in result
 
 
+def test_date_range_overlapping_sessions_are_sorted():
+    cal = mcal.get_calendar("NYSE")
+    schedule = cal.schedule("2020-01-02", "2020-01-02", start="pre", tz=cal.tz)
+
+    # The example of the OverlappingSessionWarning docstring. 10:00 is from 'pre', but comes after the 9:30 open
+    for closed in ("both", None):
+        with pytest.warns(OverlappingSessionWarning):
+            actual = mcal.date_range(schedule, "2h", closed, None, {"pre", "RTH"}, merge_adjacent=False)
+
+        expected = ["04:00", "06:00", "08:00", "09:30", "10:00", "11:30", "13:30", "15:30", "17:30"]
+        assert_index_equal(actual, pd.DatetimeIndex([f"2020-01-02 {time}" for time in expected], tz=cal.tz))
+
+
 @pytest.mark.parametrize("tz", ["America/New_York", "Asia/Ulaanbaatar", "UTC"])
 def test_date_range_catch_periods_err(tz):
     cal = FakeETHCalendar()

@@ -870,11 +870,10 @@ def _calc_time_series(
         if force_close:
             time_series = pd.concat([time_series, session_times.end])
 
-    # Optimized: use sort_values first only if force_close appended values, otherwise data is already sorted
-    if force_close:
-        time_series = time_series.sort_values().drop_duplicates()
-    else:
-        time_series = time_series.drop_duplicates()
+    # Unsorted when force_close appended values or left overlapping sessions (force_close=None)
+    if force_close is not False:
+        time_series = time_series.sort_values()
+    time_series = time_series.drop_duplicates()
 
     if periods is not None and len(time_series) > 0:
         # Although likely redundant, Fine Trim to desired period count.
