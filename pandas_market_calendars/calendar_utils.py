@@ -148,6 +148,37 @@ def mark_session(
     )
 
 
+_MERGE_TZ_COLUMNS = ("market_open", "market_close", "break_start", "break_end")
+
+
+def _normalize_schedule_timezones(schedules: list[pd.DataFrame]) -> list[pd.DataFrame]:
+    """
+    Convert timezone-aware schedule time columns to UTC when inputs do not share a single timezone.
+
+    :param schedules: Non-empty list of market schedule DataFrames.
+    :return: Original schedules if all timezone-aware time columns share one timezone,
+        otherwise copies with those columns converted to UTC.
+    """
+    tz_dtypes: list[pd.DatetimeTZDtype] = []
+    for schedule in schedules:
+        for col in _MERGE_TZ_COLUMNS:
+            if col in schedule.columns and isinstance(schedule[col].dtype, pd.DatetimeTZDtype):
+                tz_dtypes.append(pd.DatetimeTZDtype(tz=schedule[col].dtype.tz))
+
+    if len(tz_dtypes) <= 1 or all(dtype == tz_dtypes[0] for dtype in tz_dtypes[1:]):
+        return schedules
+
+    normalized: list[pd.DataFrame] = []
+    for schedule in schedules:
+        updates = {
+            col: schedule[col].dt.tz_convert("UTC")
+            for col in _MERGE_TZ_COLUMNS
+            if col in schedule.columns and isinstance(schedule[col].dtype, pd.DatetimeTZDtype)
+        }
+        normalized.append(schedule.assign(**updates) if updates else schedule)
+    return normalized
+
+
 def merge_schedules(schedules: list[pd.DataFrame], how: Literal["outer", "inner"] = "outer") -> pd.DataFrame:
     """
     Given a list of schedules will return a merged schedule. The merge method (how) will either return the superset
@@ -156,15 +187,22 @@ def merge_schedules(schedules: list[pd.DataFrame], how: Literal["outer", "inner"
     CAVEATS:
         * This does not work for schedules with breaks, the break information will be lost.
         * Only "market_open" and "market_close" are considered, other market times are not yet supported.
+        * When input schedules do not share the same timezone, time columns are normalized to UTC.
 
     :param schedules: list of schedules
     :param how: outer or inner
     :return: schedule DataFrame
+    :raises ValueError: if schedules is empty or how is not "inner" or "outer"
     """
+    if not schedules:
+        raise ValueError("schedules must not be empty")
+
     all_cols = [x.columns for x in schedules]
     all_cols = list(itertools.chain(*all_cols))
     if ("break_start" in all_cols) or ("break_end" in all_cols):
         warnings.warn("Merge schedules will drop the break_start and break_end from result.")
+
+    schedules = _normalize_schedule_timezones(schedules)
 
     result = schedules[0]
     for schedule in schedules[1:]:

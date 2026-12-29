@@ -110,6 +110,84 @@ def test_merge_schedules_w_break():
     assert "break_end" not in result.columns
 
 
+def test_merge_schedules_empty_raises():
+    with pytest.raises(ValueError, match="schedules must not be empty"):
+        mcal.merge_schedules([])
+
+    with pytest.raises(ValueError, match="schedules must not be empty"):
+        mcal.merge_schedules([], how="inner")
+
+
+def test_merge_schedules_mixed_timezones():
+    nyse = mcal.get_calendar("NYSE")
+    lse = mcal.get_calendar("LSE")
+    hkex = mcal.get_calendar("HKEX")
+
+    nyse_et = nyse.schedule("2024-07-03", "2024-07-05", tz="America/New_York")
+    lse_uk = lse.schedule("2024-07-03", "2024-07-05", tz="Europe/London")
+    nyse_utc = nyse.schedule("2024-07-03", "2024-07-05", tz="UTC")
+    lse_utc = lse.schedule("2024-07-03", "2024-07-05", tz="UTC")
+
+    # Outer join with mixed timezones (including a one-sided holiday on 2024-07-04) normalizes to UTC
+    actual_outer = mcal.merge_schedules([nyse_et, lse_uk], how="outer")
+    expected_outer = mcal.merge_schedules([nyse_utc, lse_utc], how="outer")
+    assert_frame_equal(actual_outer, expected_outer)
+    assert isinstance(actual_outer["market_open"].dtype, pd.DatetimeTZDtype)
+    assert isinstance(actual_outer["market_close"].dtype, pd.DatetimeTZDtype)
+    assert actual_outer["market_open"].dt.tz == datetime.timezone.utc
+    assert actual_outer["market_close"].dt.tz == datetime.timezone.utc
+
+    # Downstream date_range and .dt accessors work on the merged schedule
+    dr = mcal.date_range(actual_outer, "1h")
+    assert not dr.empty
+    assert dr.tz == datetime.timezone.utc
+
+    # Inner join with mixed timezones normalizes to UTC and preserves DatetimeTZDtype
+    actual_inner = mcal.merge_schedules([nyse_et, lse_uk], how="inner")
+    expected_inner = mcal.merge_schedules([nyse_utc, lse_utc], how="inner")
+    assert_frame_equal(actual_inner, expected_inner)
+    assert isinstance(actual_inner["market_open"].dtype, pd.DatetimeTZDtype)
+    assert isinstance(actual_inner["market_close"].dtype, pd.DatetimeTZDtype)
+
+    # Input schedules are not mutated
+    assert nyse_et["market_open"].dt.tz == ZoneInfo("America/New_York")
+    assert lse_uk["market_open"].dt.tz == ZoneInfo("Europe/London")
+
+    # Schedules sharing the same non-UTC timezone preserve that timezone
+    nyse_same = mcal.merge_schedules([nyse_et, nyse_et], how="outer")
+    assert nyse_same["market_open"].dt.tz == ZoneInfo("America/New_York")
+    assert nyse_same["market_close"].dt.tz == ZoneInfo("America/New_York")
+
+    # Mixed timezones with break columns warn and normalize to UTC
+    hkex_hkt = hkex.schedule("2024-07-03", "2024-07-05", tz="Asia/Hong_Kong")
+    hkex_utc = hkex.schedule("2024-07-03", "2024-07-05", tz="UTC")
+    with pytest.warns(Warning, match="drop the break_start and break_end"):
+        actual_three = mcal.merge_schedules([nyse_et, lse_uk, hkex_hkt], how="outer")
+    with pytest.warns(Warning, match="drop the break_start and break_end"):
+        expected_three = mcal.merge_schedules([nyse_utc, lse_utc, hkex_utc], how="outer")
+    assert_frame_equal(actual_three, expected_three)
+    assert hkex_hkt["break_start"].dt.tz == ZoneInfo("Asia/Hong_Kong")
+
+    # Non-overlapping inner join with mixed timezones returns empty UTC schedule
+    with pytest.warns(Warning, match="drop the break_start and break_end"):
+        actual_no_overlap = mcal.merge_schedules([nyse_et, hkex_hkt], how="inner")
+    assert actual_no_overlap.empty
+    assert isinstance(actual_no_overlap["market_open"].dtype, pd.DatetimeTZDtype)
+    assert isinstance(actual_no_overlap["market_close"].dtype, pd.DatetimeTZDtype)
+    assert actual_no_overlap["market_open"].dt.tz == datetime.timezone.utc
+
+    # Single schedule with mixed column timezones (including break columns) normalizes to UTC
+    mixed_single = hkex_hkt.assign(
+        market_open=hkex_hkt["market_open"].dt.tz_convert("America/New_York"),
+        break_end=hkex_hkt["break_end"].dt.tz_convert("Europe/London"),
+    )
+    with pytest.warns(Warning, match="drop the break_start and break_end"):
+        actual_single = mcal.merge_schedules([mixed_single], how="outer")
+    for col in ("market_open", "market_close", "break_start", "break_end"):
+        assert isinstance(actual_single[col].dtype, pd.DatetimeTZDtype)
+        assert actual_single[col].dt.tz == datetime.timezone.utc
+
+
 def test_mark_session():
     cal = FakeETHCalendar()
     sched = cal.schedule("2020-01-01", "2020-02-01", market_times="all", tz=cal.tz)
