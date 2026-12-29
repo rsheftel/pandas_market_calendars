@@ -228,6 +228,7 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
         self._regular_market_timedeltas = regular_tds
         self._market_times = sorted(regular.keys(), key=lambda x: regular_tds[x][-1][1])
         self._oc_market_times = list(filter(oc_map.__contains__, self._market_times))
+        self._special_dates_cache = {}
 
     def _set_time(self, market_time: str, times: Any, opens: Any) -> None:
         if isinstance(times, (tuple, list)):  # passed a tuple
