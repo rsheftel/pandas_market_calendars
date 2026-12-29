@@ -627,8 +627,22 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
         return days.union(adhoc).sort_values()
 
     def _get_market_times(self, start: str, end: str) -> list[str]:
+        """
+        Return the slice of ``self._market_times`` from ``start`` through ``end`` (inclusive).
+
+        :param start: First market time to include.
+        :param end: Last market time to include.
+        :return: Ordered list of market time names from ``start`` to ``end``.
+        :raises ValueError: If ``start`` or ``end`` is unknown, or if ``start`` comes after ``end``.
+        """
         mts = self._market_times
-        return mts[mts.index(start) : mts.index(end) + 1]
+        start_ix = mts.index(start)
+        end_ix = mts.index(end)
+        if start_ix > end_ix:
+            raise ValueError(
+                f"start market_time {start!r} must not come after end market_time {end!r} in market_times {mts}."
+            )
+        return mts[start_ix : end_ix + 1]
 
     def days_at_time(self, days: Any, market_time: str | time, day_offset: int = 0) -> pd.Series:
         """

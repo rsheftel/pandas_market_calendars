@@ -837,6 +837,51 @@ def test_custom_schedule():
     ]
 
 
+def test_get_market_times_order():
+    nyse = get_calendar("NYSE")
+    brk = FakeBreakCalendar()
+    brk.add_time("pre", time(9))
+    brk.add_time("post", time(13))
+    days = nyse.valid_days("2024-01-02", "2024-01-05")
+
+    # valid ascending range and single-element range
+    assert nyse._get_market_times("market_open", "market_close") == ["market_open", "market_close"]
+    assert nyse._get_market_times("market_open", "market_open") == ["market_open"]
+    single_sched = nyse.schedule("2024-01-02", "2024-01-05", start="market_open", end="market_open")
+    assert single_sched.columns.tolist() == ["market_open"]
+    assert len(single_sched) == 4
+
+    # reversed start/end raises ValueError directly and via schedule / schedule_from_days
+    with pytest.raises(ValueError, match="must not come after"):
+        nyse._get_market_times("market_close", "market_open")
+
+    with pytest.raises(ValueError, match="must not come after"):
+        nyse.schedule("2024-01-02", "2024-01-05", start="market_close", end="market_open")
+
+    with pytest.raises(ValueError, match="must not come after"):
+        nyse.schedule("2024-01-06", "2024-01-07", start="market_close", end="market_open")
+
+    with pytest.raises(ValueError, match="must not come after"):
+        nyse.schedule_from_days(days, start="market_close", end="market_open")
+
+    with pytest.raises(ValueError, match="must not come after"):
+        nyse.schedule_from_days(pd.DatetimeIndex([]), start="market_close", end="market_open")
+
+    # reversed extended-hours and break market times raise ValueError
+    with pytest.raises(ValueError, match="must not come after"):
+        brk.schedule("2016-12-23", "2016-12-31", start="post", end="pre")
+
+    with pytest.raises(ValueError, match="must not come after"):
+        brk.schedule("2016-12-23", "2016-12-31", start="break_end", end="break_start")
+
+    # unknown market times continue to raise ValueError
+    with pytest.raises(ValueError):
+        nyse._get_market_times("nonexistent", "market_close")
+
+    with pytest.raises(ValueError):
+        nyse._get_market_times("market_open", "nonexistent")
+
+
 def test_schedule_w_breaks():
     cal = FakeBreakCalendar()
     assert cal.open_time == time(9, 30)
