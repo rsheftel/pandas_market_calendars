@@ -1326,8 +1326,14 @@ class NYSEExchangeCalendar(MarketCalendar):
         """
         start_date = pd.Timestamp(start_date)
         end_date = pd.Timestamp(end_date)
-        start_date = start_date.tz_convert(tz) if start_date.tz else start_date.tz_localize(tz)
-        end_date = end_date.tz_convert(tz) if end_date.tz else end_date.tz_localize(tz)
+        if tz is None:
+            start_date = start_date.tz_localize(None).normalize()
+            end_date = end_date.tz_localize(None).normalize()
+        else:
+            start_date = (
+                start_date.tz_convert(tz).normalize() if start_date.tz else start_date.normalize().tz_localize(tz)
+            )
+            end_date = end_date.tz_convert(tz).normalize() if end_date.tz else end_date.normalize().tz_localize(tz)
 
         # Starting Monday Sept. 29, 1952, no more saturday trading days
         saturday_end = self._saturday_end.tz_localize(None).tz_localize(tz)
