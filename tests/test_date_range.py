@@ -1184,6 +1184,31 @@ def test_date_range_closed_masked_split_ends_at_midnight_on_dst_change_day():
     assert pd.Timestamp("2026-11-02 00:00", tz=tz) in result
 
 
+def test_date_range_last_bar_does_not_pass_end():
+    cal = mcal.get_calendar("NYSE")
+    schedule = cal.schedule("2023-01-03", "2023-01-04", tz=cal.tz)
+
+    # With force_close=None the last bar stretches to 16:30, beyond the 16:00 close
+    for closed in ("right", "both", None):
+        for end, expected in (("16:10", ["14:30", "15:30"]), ("16:30", ["14:30", "15:30", "16:30"])):
+            expected = pd.DatetimeIndex([f"2023-01-04 {time}" for time in expected], tz=cal.tz)
+            actual = mcal.date_range(schedule, "1h", closed, None, start="2023-01-04 13:30", end=f"2023-01-04 {end}")
+            assert_index_equal(actual[-len(expected) :], expected)
+            actual = mcal.date_range(schedule, "1h", closed, None, end=f"2023-01-04 {end}", periods=len(expected))
+            assert_index_equal(actual, expected)
+
+    # No bar ends between start and end
+    for closed in ("right", "both", None):
+        actual = mcal.date_range(schedule, "1h", closed, None, start="2023-01-04 15:45", end="2023-01-04 16:10")
+        assert_index_equal(actual, pd.DatetimeIndex([], tz=cal.tz))
+
+    # No bar ends before end, so the schedule is too short for the periods
+    schedule = schedule.iloc[-1:]
+    with pytest.warns(InsufficientScheduleWarning, match="Start-Time"):
+        actual = mcal.date_range(schedule, "7h", force_close=None, end="2023-01-04 16:10", periods=2)
+    assert_index_equal(actual, pd.DatetimeIndex([], tz=cal.tz))
+
+
 @pytest.mark.parametrize("tz", ["America/New_York", "Asia/Ulaanbaatar", "UTC"])
 def test_date_range_catch_periods_err(tz):
     cal = FakeETHCalendar()

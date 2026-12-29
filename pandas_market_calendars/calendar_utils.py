@@ -765,8 +765,8 @@ def _course_trim_to_period_count(num_bars: pd.Series, periods: int, reverse: boo
         # Insufficient Number of Periods. Try to estimate an ending time from the data given.
         # delta = (end_date - start_date) / (cumulative # of periods) * (periods still needed) * fudge factor
         delta = abs(
-            # (end_date - start_date) / (cumulative # of periods)
-            ((_sum.index[-1] - _sum.index[0]) / _sum.iloc[-1])
+            # (end_date - start_date) / (cumulative # of periods), which is 0 when no interval fits before the end
+            ((_sum.index[-1] - _sum.index[0]) / max(_sum.iloc[-1], 1))
             * (periods - _sum.iloc[-1])  # (periods still needed)
             * 1.05  # (Fudge Factor for weekends/holidays)
         )
@@ -842,6 +842,10 @@ def _calc_time_series(
                 return pd.Series([])
 
     num_bars = _num_bars_ltf(session_times, timestep, closed)
+    if force_close is None and end is not None:
+        # The last bar can stretch beyond its session, don't let it stretch beyond the desired end time too.
+        bars_until_end = np.floor((end - session_times.start) / timestep) + (closed != "right")
+        num_bars = np.minimum(num_bars, bars_until_end).clip(lower=0)
 
     if periods is not None:
         sessions_to_keep = _course_trim_to_period_count(num_bars, periods, end is not None)
