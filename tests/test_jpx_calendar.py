@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 from pandas.testing import assert_index_equal
 
+import pandas_market_calendars as mcal
 from pandas_market_calendars.calendars.jpx import JPXExchangeCalendar
 
 
@@ -281,3 +282,38 @@ def test_jpx_change_in_market_close():
 
     for date in business_dates_after_change:
         assert jpx_schedule.loc[date, "market_close"] == pd.Timestamp(f"{date} 15:30", tz="Asia/Tokyo")
+
+
+def test_jpx_historical_trading_hours():
+    # JPX, "Transition of Trading Hours":
+    # https://www.jpx.co.jp/english/equities/trading/domestic/tvdivq0000006blj-att/tradinghours_eg.pdf
+    # each pair is the last day of the old hours and the first day of the new hours
+    expected = {
+        "1954-03-02": ["09:00", "11:00", "13:00", "14:00"],
+        "1954-03-03": ["09:00", "11:00", "13:00", "15:00"],
+        "1991-04-26": ["09:00", "11:00", "13:00", "15:00"],
+        "1991-04-30": ["09:00", "11:00", "12:30", "15:00"],
+        "2011-11-18": ["09:00", "11:00", "12:30", "15:00"],
+        "2011-11-21": ["09:00", "11:30", "12:30", "15:00"],
+        "2024-11-01": ["09:00", "11:30", "12:30", "15:00"],
+        "2024-11-05": ["09:00", "11:30", "12:30", "15:30"],
+    }
+    jpx = JPXExchangeCalendar()
+    schedule = jpx.schedule("1950-09-11", "2024-11-05", tz="Asia/Tokyo")
+    columns = ["market_open", "break_start", "break_end", "market_close"]
+    for date, times in expected.items():
+        assert [schedule.loc[date, column].strftime("%H:%M") for column in columns] == times
+
+    # there was no trading between 11:00 and 11:30, so date_range has no bar for it
+    bars = mcal.date_range(jpx.schedule("2011-11-18", "2011-11-18", tz="Asia/Tokyo"), "30min")
+    assert bars.strftime("%H:%M").tolist() == [
+        "09:30",
+        "10:00",
+        "10:30",
+        "11:00",
+        "13:00",
+        "13:30",
+        "14:00",
+        "14:30",
+        "15:00",
+    ]

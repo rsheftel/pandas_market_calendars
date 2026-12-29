@@ -30,11 +30,15 @@ class JPXExchangeCalendar(MarketCalendar):
     """
 
     aliases = ["JPX", "XJPX"]
+    # From 1950-09-11: 9:00-11:00, 13:00-14:00. From 1954-03-03: 9:00-11:00, 13:00-15:00.
+    # From 1991-04-30: 9:00-11:00, 12:30-15:00. From 2011-11-21: 9:00-11:30, 12:30-15:00.
+    # From 2024-11-05: 9:00-11:30, 12:30-15:30. See the reference above. It has no hours before 1950-09-11,
+    # those days use the 1950 hours.
     regular_market_times = {
         "market_open": ((None, time(9)),),
-        "market_close": ((None, time(15)), ("2024-11-05", time(15, 30))),
-        "break_start": ((None, time(11, 30)),),
-        "break_end": ((None, time(12, 30)),),
+        "market_close": ((None, time(14)), ("1954-03-03", time(15)), ("2024-11-05", time(15, 30))),
+        "break_start": ((None, time(11)), ("2011-11-21", time(11, 30))),
+        "break_end": ((None, time(13)), ("1991-04-30", time(12, 30))),
     }
     regular_early_close = time(13)
 
