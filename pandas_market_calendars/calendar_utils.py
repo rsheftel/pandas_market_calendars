@@ -652,6 +652,9 @@ def _reconfigure_schedule(schedule: pd.DataFrame, session_list: list[SessionPair
 
         # 'closed' Session that wraps around midnight. Shift the 'end' col by 1 Day
         end = end.rstrip("_wrap")
+        # The market closes at the last time of the row. When adjacent sessions are merged, 'start' is the open
+        # instead, which can be on the day before (e.g. CME sessions open at 17:00 on the previous day).
+        close = schedule["post" if "post" in schedule.columns else "market_close"].set_axis(schedule[start])
         tmp = pd.DataFrame(
             {
                 "start": schedule[start],
@@ -660,13 +663,13 @@ def _reconfigure_schedule(schedule: pd.DataFrame, session_list: list[SessionPair
         ).set_index("start", drop=False)
 
         # Shift(-1) leaves last index of 'end' as 'NaT'
-        # Set the [-1, 'end' ('end' === 1)] cell to Midnight of the 'start' time of that row.
+        # Set the [-1, 'end' ('end' === 1)] cell to the Midnight after the close of that row.
         # A calendar day, not 24 hours, so the 23 and 25 hour days of a DST change still end at midnight.
-        tmp.iloc[-1, 1] = tmp.iloc[-1, 0].normalize() + pd.DateOffset(days=1)
+        tmp.iloc[-1, 1] = close.iloc[-1].normalize() + pd.DateOffset(days=1)
 
         if mask_close:
             # Split only when there is a gap between local day boundaries.
-            start_day = tmp["start"].dt.tz_localize(None).dt.normalize()
+            start_day = close.dt.tz_localize(None).dt.normalize()
             end_day = tmp["end"].dt.tz_localize(None).dt.normalize()
             tz = tmp["start"].dt.tz
             stop = _local_midnight(start_day + pd.Timedelta("1D"), tz)
