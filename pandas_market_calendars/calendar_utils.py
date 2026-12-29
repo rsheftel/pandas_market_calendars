@@ -965,6 +965,9 @@ def date_range_htf(
         Options: ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
     """
 
+    if closed not in ("left", "right", None):
+        raise ValueError("closed must be 'left', 'right' or None.")
+
     start, end, periods = _error_check_htf_range(start, end, periods)
     mult, _period_code = _standardize_htf_freq(frequency)
 
@@ -1008,7 +1011,7 @@ def _error_check_htf_range(
 ) -> tuple[pd.Timestamp | None, pd.Timestamp | None, int | None]:
     "Standardize and Error Check Start, End, and period params"
     if periods is not None:
-        if not isinstance(periods, int):
+        if isinstance(periods, bool) or not isinstance(periods, int):
             raise ValueError(f"Date_Range_HTF Must be either an int or None. Given {type(periods)}")
         if periods < 0:
             raise ValueError("Date_range_HTF Periods must be Positive.")

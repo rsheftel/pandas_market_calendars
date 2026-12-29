@@ -2194,3 +2194,51 @@ def test_date_range_htf_weeks_skip_fully_closed_weeks():
     actual = date_range_htf(tokyo, "1W", None, "2019-05-31", 5, closed="left")
     expected = ["2019-04-22", "2019-05-07", "2019-05-13", "2019-05-20", "2019-05-27"]
     pd.testing.assert_index_equal(actual, pd.DatetimeIndex(expected).as_unit("ns"))
+
+
+def test_date_range_htf_invalid_closed():
+    cal = FakeCalendar().holidays()
+    nyse = mcal.get_calendar("NYSE")
+
+    # Invalid closed values raise ValueError across frequencies and calendar wrappers
+    for invalid_closed in ("both", "invalid", "", "LEFT", True, 1, ["left"]):
+        with pytest.raises(ValueError, match="closed"):
+            date_range_htf(cal, "1W", "2024-01-01", "2024-01-20", closed=invalid_closed)
+
+    for freq in ("1D", "1M", "1Q", "1Y"):
+        with pytest.raises(ValueError, match="closed"):
+            date_range_htf(cal, freq, "2024-01-01", "2025-01-01", closed="both")
+
+    with pytest.raises(ValueError, match="closed"):
+        nyse.date_range_htf("1W", "2024-01-01", "2024-01-20", closed="both")
+
+    # Valid closed values continue to work, with None matching "right"
+    expected_right = date_range_htf(cal, "1W", "2024-01-01", "2024-01-20", closed="right")
+    expected_left = date_range_htf(cal, "1W", "2024-01-01", "2024-01-20", closed="left")
+    assert_index_equal(date_range_htf(cal, "1W", "2024-01-01", "2024-01-20", closed=None), expected_right)
+    assert len(expected_left) > 0
+
+
+def test_date_range_htf_rejects_bool_periods():
+    cal = FakeCalendar().holidays()
+    nyse = mcal.get_calendar("NYSE")
+
+    # Boolean periods are rejected with start only, end only, and both start and end
+    for bool_period in (True, False):
+        with pytest.raises(ValueError, match="int or None"):
+            date_range_htf(cal, "1D", start="2024-01-02", periods=bool_period)
+        with pytest.raises(ValueError, match="int or None"):
+            date_range_htf(cal, "1D", end="2024-01-10", periods=bool_period)
+        with pytest.raises(ValueError, match="int or None"):
+            date_range_htf(cal, "1W", "2024-01-01", "2024-01-20", periods=bool_period)
+        with pytest.raises(ValueError, match="int or None"):
+            nyse.date_range_htf("1D", start="2024-01-02", periods=bool_period)
+
+    # Integer 0 and 1 continue to work as before
+    assert_index_equal(
+        date_range_htf(cal, "1D", start="2024-01-02", periods=0), pd.DatetimeIndex([], dtype="datetime64[ns]")
+    )
+    assert_index_equal(
+        date_range_htf(cal, "1D", start="2024-01-02", periods=1),
+        pd.DatetimeIndex(["2024-01-02"], dtype="datetime64[ns]"),
+    )
