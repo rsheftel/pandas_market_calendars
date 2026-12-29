@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 from pandas.tseries.offsets import Day, Hour, Minute
 
+from pandas_market_calendars import calendar_utils
 from pandas_market_calendars.calendars.cme_globex_crypto import (
     CMEGlobexCryptoExchangeCalendar,
 )
@@ -324,3 +325,59 @@ def test_july_4_2025_has_one_special_close():
 
     assert not special.index.duplicated().any()
     assert cme.close_time_on("2025-07-04").replace(tzinfo=None) == dt.time(12)
+
+
+def test_schedule_all_market_times_date_range_and_mark_session():
+    # Regular sessions have no intraday break; the 16:00-17:00 CT halt is inter-session close
+    cme = CMEGlobexCryptoExchangeCalendar()
+    assert cme.break_start is None
+    assert cme.break_end is None
+
+    sched = cme.schedule("2024-01-02", "2024-01-04", market_times="all", tz=TZ)
+    assert list(sched.columns) == ["market_open", "market_close"]
+
+    # date_range works on market_times="all" and excludes the 16:00-17:00 CT halt
+    hourly = calendar_utils.date_range(sched, "1h")
+    assert len(hourly) == 3 * 23
+    assert pd.Timestamp("2024-01-02 16:00", tz=TZ) in hourly
+    assert pd.Timestamp("2024-01-02 17:00", tz=TZ) not in hourly
+    assert pd.Timestamp("2024-01-02 18:00", tz=TZ) in hourly
+
+    # mark_session classifies the 16:00-17:00 CT halt as closed, not rth
+    timestamps = pd.DatetimeIndex(
+        [
+            pd.Timestamp("2024-01-02 15:30", tz=TZ),
+            pd.Timestamp("2024-01-02 16:00", tz=TZ),
+            pd.Timestamp("2024-01-02 16:30", tz=TZ),
+            pd.Timestamp("2024-01-02 17:00", tz=TZ),
+            pd.Timestamp("2024-01-02 17:30", tz=TZ),
+        ]
+    )
+    marked = calendar_utils.mark_session(sched, timestamps)
+    expected = pd.Series(
+        pd.Categorical(["rth", "rth", "closed", "closed", "rth"], categories=["closed", "rth"]),
+        index=timestamps,
+    )
+    pd.testing.assert_series_equal(marked, expected, check_categorical=False)
+
+    # Early-close schedule with market_times="all" also works with date_range and mark_session
+    early_sched = cme.schedule("2025-07-03", "2025-07-07", market_times="all", tz=TZ)
+    assert list(early_sched.columns) == ["market_open", "market_close"]
+    early_hourly = calendar_utils.date_range(early_sched, "1h")
+    assert pd.Timestamp("2025-07-04 12:00", tz=TZ) in early_hourly
+    assert pd.Timestamp("2025-07-04 13:00", tz=TZ) not in early_hourly
+
+    early_timestamps = pd.DatetimeIndex(
+        [
+            pd.Timestamp("2025-07-04 11:30", tz=TZ),
+            pd.Timestamp("2025-07-04 12:00", tz=TZ),
+            pd.Timestamp("2025-07-04 12:30", tz=TZ),
+            pd.Timestamp("2025-07-04 16:30", tz=TZ),
+        ]
+    )
+    early_marked = calendar_utils.mark_session(early_sched, early_timestamps)
+    expected_early = pd.Series(
+        pd.Categorical(["rth", "rth", "closed", "closed"], categories=["closed", "rth"]),
+        index=early_timestamps,
+    )
+    pd.testing.assert_series_equal(early_marked, expected_early, check_categorical=False)
