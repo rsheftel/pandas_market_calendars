@@ -1085,6 +1085,68 @@ def test_date_range_drops_trimmed_session_without_timestamps():
     )
 
 
+def test_date_range_closed_right_drops_trimmed_empty_session():
+    cal = mcal.get_calendar("NYSE")
+    schedule = cal.schedule("2023-01-03", "2023-01-04", tz=cal.tz)
+    empty = pd.DatetimeIndex([], tz=cal.tz)
+
+    # Both start and end trim the same single session to [10:30, 10:30]: no right-closed interval exists
+    for force_close in (True, False, None):
+        for start, end in (
+            ("10:30", "10:30"),
+            ("09:45", "10:30"),
+            ("10:15", "10:45"),
+            ("10:30", "11:29"),
+        ):
+            result = mcal.date_range(
+                schedule,
+                "1h",
+                closed="right",
+                force_close=force_close,
+                start=f"2023-01-04 {start}",
+                end=f"2023-01-04 {end}",
+            )
+            assert_index_equal(result, empty)
+
+    # Once end reaches the next right-closed bar, that bar is emitted
+    expected_single = pd.DatetimeIndex(["2023-01-04 11:30"], tz=cal.tz)
+    for force_close in (True, False, None):
+        result = mcal.date_range(
+            schedule,
+            "1h",
+            closed="right",
+            force_close=force_close,
+            start="2023-01-04 10:30",
+            end="2023-01-04 11:30",
+        )
+        assert_index_equal(result, expected_single)
+
+    # closed="both" and closed=None still include the point when start_aligned == end_aligned
+    expected_point = pd.DatetimeIndex(["2023-01-04 10:30"], tz=cal.tz)
+    for closed in ("both", None):
+        for force_close in (True, False, None):
+            result = mcal.date_range(
+                schedule,
+                "1h",
+                closed=closed,
+                force_close=force_close,
+                start="2023-01-04 10:30",
+                end="2023-01-04 10:30",
+            )
+            assert_index_equal(result, expected_point)
+
+    # Multi-session: trimming the last session before its first right-closed bar still drops only that session
+    result = mcal.date_range(
+        schedule,
+        "1h",
+        closed="right",
+        force_close=True,
+        start="2023-01-03 14:30",
+        end="2023-01-04 10:00",
+    )
+    assert_index_equal(result, pd.DatetimeIndex(["2023-01-03 15:30", "2023-01-03 16:00"], tz=cal.tz))
+
+
 @pytest.mark.parametrize("day,last_label", [("2026-11-01", "2026-11-02 00:00"), ("2026-03-08", "2026-03-09 00:00")])
 @pytest.mark.parametrize("session", ["closed", "closed_masked"])
 def test_date_range_closed_ends_at_midnight_on_dst_change_day(day, last_label, session):
