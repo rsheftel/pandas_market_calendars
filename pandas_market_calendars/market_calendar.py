@@ -230,11 +230,23 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
         self._oc_market_times = list(filter(oc_map.__contains__, self._market_times))
 
     def _set_time(self, market_time: str, times: Any, opens: Any) -> None:
+        if market_time.startswith("interruption_"):
+            raise ValueError("'interruption_' prefix is reserved")
+
+        format_error = (
+            "The passed time information is not in the right format, "
+            "please consult the docs for how to set market times"
+        )
+
         if isinstance(times, (tuple, list)):  # passed a tuple
+            if len(times) == 0:
+                raise AssertionError(format_error)
             if not isinstance(times[0], (tuple, list)):  # doesn't have a tuple inside
                 if times[0] is None:  # seems to be a tuple indicating starting time
                     times = (times,)
                 else:  # must be a tuple with: (time, offset)
+                    if len(times) != 2:
+                        raise AssertionError(format_error)
                     times = ((None, times[0], times[1]),)
         else:  # should be a datetime.time object
             times = ((None, times),)
@@ -242,26 +254,26 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
         ln = len(times)
         for i, t in enumerate(times):
             try:
-                assert t[0] is None or isinstance(t[0], str) or isinstance(t[0], pd.Timestamp)
+                assert isinstance(t, (tuple, list))
+                assert len(t) in (2, 3)
+                assert t[0] is None or isinstance(t[0], (str, pd.Timestamp))
                 assert isinstance(t[1], time) or (ln > 1 and i == ln - 1 and t[1] is None)
-                assert isinstance(self._off(t), int)
+                offset = self._off(t)
+                assert isinstance(offset, int) and not isinstance(offset, bool)
             except AssertionError:
-                raise AssertionError(
-                    "The passed time information is not in the right format, "
-                    "please consult the docs for how to set market times"
-                )
+                raise AssertionError(format_error) from None
 
         if opens is DEFAULT:
             opens = self.__class__.open_close_map.get(market_time, None)
 
-        if opens in (True, False):
-            self.open_close_map._set(market_time, opens)
+        if not (isinstance(opens, bool) or opens is None):
+            raise ValueError("when you pass `opens`, it needs to be True, False, or None")
 
-        elif opens is None:  # make sure it's ignored
+        if opens is None:  # make sure it's ignored
             with contextlib.suppress(KeyError):
                 self.open_close_map._del(market_time)
         else:
-            raise ValueError("when you pass `opens`, it needs to be True, False, or None")
+            self.open_close_map._set(market_time, opens)
 
         self.regular_market_times._set(market_time, times)
 

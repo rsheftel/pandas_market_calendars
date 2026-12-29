@@ -349,6 +349,70 @@ def test_change_add_remove_time():
         cal.add_time("wrong_format", pd.Timedelta("5h"))
 
 
+def test_set_time_rejects_reserved_prefix_without_mutating_state():
+    cal = FakeCalendar()
+    original_regular = dict(cal.regular_market_times)
+    original_oc_map = dict(cal.open_close_map)
+    original_market_times = list(cal.market_times)
+
+    # Reserved prefix fails before mutating regular_market_times, open_close_map, or _customized_market_times
+    with pytest.raises(ValueError, match="'interruption_' prefix is reserved"):
+        cal.add_time("interruption_foo", time(12, 0), opens=True)
+
+    assert dict(cal.regular_market_times) == original_regular
+    assert dict(cal.open_close_map) == original_oc_map
+    assert cal.market_times == original_market_times
+    assert not cal.has_custom
+    assert not cal.is_custom("interruption_foo")
+
+    # Subsequent mutations on the same calendar instance continue to work
+    cal.change_time("market_open", time(10, 0))
+    cal.add_time("custom_time", time(11, 0))
+    cal.remove_time("custom_time")
+    assert cal.open_time == time(10, 0)
+    assert "custom_time" not in cal.regular_market_times
+
+
+def test_set_time_rejects_malformed_inputs_without_mutating_state():
+    cal = FakeCalendar()
+    original_regular = dict(cal.regular_market_times)
+    original_oc_map = dict(cal.open_close_map)
+    original_market_times = list(cal.market_times)
+
+    # Empty, 1-element, mixed, overlong, and bool-offset time specs raise AssertionError instead of IndexError/TypeError
+    malformed_times = [
+        (),
+        [],
+        (time(9, 30),),
+        [time(9, 30)],
+        (None,),
+        ((),),
+        ((None,),),
+        ((None, time(9, 30)), (None,)),
+        ((None, time(9, 30)), time(10, 0)),
+        (time(9, 30), -1, 0),
+        (None, time(9, 30), -1, 0),
+        (time(9, 30), True),
+    ]
+    for bad_times in malformed_times:
+        with pytest.raises(AssertionError, match="not in the right format"):
+            cal.add_time("custom_time", bad_times)
+        with pytest.raises(AssertionError, match="not in the right format"):
+            cal.change_time("market_open", bad_times)
+
+    # Non-bool opens values (including 0 and 1) raise ValueError without mutating state
+    for bad_opens in (0, 1, 2, "True"):
+        with pytest.raises(ValueError, match="opens"):
+            cal.add_time("custom_time", time(10, 0), opens=bad_opens)
+        with pytest.raises(ValueError, match="opens"):
+            cal.change_time("market_open", time(10, 0), opens=bad_opens)
+
+    assert dict(cal.regular_market_times) == original_regular
+    assert dict(cal.open_close_map) == original_oc_map
+    assert cal.market_times == original_market_times
+    assert not cal.has_custom
+
+
 def test_add_change_remove_time_w_open_close_map():
     cal = FakeCalendar()
 
