@@ -875,7 +875,7 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
         All time zones are set to UTC by default. Setting the tz parameter will convert the columns to the desired
         timezone, such as 'America/New_York'.
 
-        :param days: pd.DatetimeIndex of all the desired days in ascending order. This function does not double check
+        :param days: pd.DatetimeIndex of all the desired days. This function does not double check
             that these are valid trading days, it is assumed they are. It is intended that this parameter is generated
             by either the .valid_days() or .date_range_htf() methods. Time & Timezone Information is ignored.
         :param tz: timezone that the columns of the returned schedule are in, default: "UTC"
@@ -910,13 +910,14 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
         _adj_col = force_special_times is not None
         _open_adj = _close_adj = []
         _special_dates = {}
+        start_day, end_day = days.min(), days.max()
 
         schedule = pd.DataFrame()
         for market_time in market_times:
             temp = self.days_at_time(days, market_time).copy()  # standard times
             if _adj_col:
                 # create an array of special times
-                special = self.special_dates(market_time, days[0], days[-1], filter_holidays=False)
+                special = self.special_dates(market_time, start_day, end_day, filter_holidays=False)
                 # some sources of special times don't exclude holidays
                 specialix = special.index[special.index.isin(temp.index)]
                 if len(specialix) > 0:
