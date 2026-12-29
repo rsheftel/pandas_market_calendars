@@ -596,10 +596,11 @@ def _standardize_times(
         except ValueError as e:
             raise ValueError(f"Invalid Time ({start = }) given to date_range()") from e
 
-        if start < schedule.index[0].tz_localize(tz):
+        first_day = schedule.index[0].tz_localize(None).normalize()
+        if start < _local_midnight(pd.Series([first_day]), tz).iat[0]:
             warnings.warn(
-                f"Insufficient Schedule. Requested Start-Time: {start.normalize().tz_localize(None)}. "
-                f"Schedule starts at: {schedule.index[0].normalize().tz_localize(None)}",
+                f"Insufficient Schedule. Requested Start-Time: {start.tz_localize(None).normalize()}. "
+                f"Schedule starts at: {first_day}",
                 category=InsufficientScheduleWarning,
             )
 
@@ -609,13 +610,13 @@ def _standardize_times(
         except ValueError as e:
             raise ValueError(f"Invalid Time ({end = }) given to date_range()") from e
 
-        if end > schedule.index[-1].tz_localize(tz) + pd.Timedelta("1D"):
-            # Checking against the day and not the specific session since so requesting a time
+        last_day = schedule.index[-1].tz_localize(None).normalize()
+        if end > _local_midnight(pd.Series([last_day + pd.Timedelta("1D")]), tz).iat[0]:
+            # Checking against the day and not the specific session so requesting a time
             # after the last session's close but before the next day doesn't throw a warning.
-            requested_end = end.normalize().tz_localize(None) - pd.Timedelta("1D")
+            requested_end = end.tz_localize(None).normalize() - pd.Timedelta("1D")
             warnings.warn(
-                f"Insufficient Schedule. Requested End-Time: {requested_end}. "
-                f"Schedule ends at: {schedule.index[-1].normalize().tz_localize(None)}",
+                f"Insufficient Schedule. Requested End-Time: {requested_end}. Schedule ends at: {last_day}",
                 category=InsufficientScheduleWarning,
             )
 
