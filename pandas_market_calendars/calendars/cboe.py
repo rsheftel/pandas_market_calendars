@@ -36,7 +36,10 @@ class CFEExchangeCalendar(MarketCalendar):
     http://cfe.cboe.com/aboutcfe/expirationcalendar.aspx
 
     Open Time: 8:30am, America/Chicago
-    Close Time: 3:15pm, America/Chicago
+    Close Time: 3:00pm, America/Chicago (3:15pm before December 6, 2021)
+
+    These are the regular trading hours of VX futures.
+    https://cdn.cboe.com/resources/release_notes/2021/CFE-to-Update-Post-Settlement-Trading-Session-Hours-and-Adjust-Pre-Open-Sequence-for-TAS-and-non-TAS-Contracts.pdf
 
     (We are ignoring extended trading hours for now)
     """
@@ -44,7 +47,7 @@ class CFEExchangeCalendar(MarketCalendar):
     aliases = ["CFE", "CBOE_Futures"]
     regular_market_times = {
         "market_open": ((None, time(8, 30)),),
-        "market_close": ((None, time(15, 15)),),
+        "market_close": ((None, time(15, 15)), ("2021-12-06", time(15))),
     }
 
     @property
