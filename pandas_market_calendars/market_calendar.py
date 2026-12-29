@@ -598,6 +598,15 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
             )
         return self._holidays
 
+    def _holidays_htf(self) -> pd.tseries.offsets.CustomBusinessDay:
+        """
+        Business days of date_range_htf(). Calendars whose weekmask changed over time override this, as the
+        weekmask of ``holidays()`` only applies to one of the trading weeks.
+
+        :return: CustomBusinessDay object that is valid for all dates
+        """
+        return self.holidays()
+
     def valid_days(self, start_date: Any, end_date: Any, tz: Any = "UTC") -> pd.DatetimeIndex:
         """
         Get a DatetimeIndex of valid open business days.
@@ -958,7 +967,7 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
     ) -> pd.DatetimeIndex:
         """
         Returns a Normalized DatetimeIndex from the start-date to End-Date for Time periods of 1D and Higher.
-        Note: builds ranges from ``holidays()`` directly and does not include ``adhoc_sessions``.
+        Note: builds ranges from the holidays directly and does not include ``adhoc_sessions``.
 
         PARAMETERS:
 
@@ -996,7 +1005,7 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
             Options: ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
         """
         return u.date_range_htf(
-            self.holidays(),
+            self._holidays_htf(),
             frequency,
             start,
             end,

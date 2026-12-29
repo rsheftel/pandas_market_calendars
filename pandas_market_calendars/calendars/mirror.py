@@ -361,6 +361,21 @@ class XTAEExchangeCalendar(TradingCalendar):
             weekmask=weekmask,
         )
 
+    def _holidays_htf(self) -> CustomBusinessDay:
+        """
+        One CustomBusinessDay for both trading weeks: open Sunday to Friday, with the Fridays before and the
+        Sundays after the transition as holidays.
+        """
+        if not hasattr(self, "_holidays_both_weeks"):
+            fridays = pd.date_range("1900-01-01", XTAE_TRANSITION_DATE, freq="W-FRI")
+            sundays = pd.date_range(XTAE_TRANSITION_DATE, "2200-12-31", freq="W-SUN")
+            self._holidays_both_weeks = CustomBusinessDay(
+                holidays=[*self.adhoc_holidays, *fridays.to_numpy("datetime64[D]"), *sundays.to_numpy("datetime64[D]")],
+                calendar=self.regular_holidays,
+                weekmask="Sun Mon Tue Wed Thu Fri",
+            )
+        return self._holidays_both_weeks
+
     def _special_dates(self, calendars: Any, ad_hoc_dates: Any, start: Any, end: Any) -> pd.Series:
         """
         Keep only the earliest close of each day.

@@ -536,6 +536,23 @@ class TASEExchangeCalendar(MarketCalendar):
         )
         return self._holidays_pre_2026
 
+    def _holidays_htf(self) -> CustomBusinessDay:
+        """
+        One CustomBusinessDay for both trading weeks: open Sunday to Friday, with the Fridays before and the
+        Sundays after the crossover as holidays.
+
+        :return: CustomBusinessDay object of holidays
+        """
+        if not hasattr(self, "_holidays_both_weeks"):
+            sunday_end = self._sunday_end.tz_localize(None)
+            fridays = date_range("1900-01-01", sunday_end, freq="W-FRI")
+            sundays = date_range(sunday_end + Timedelta(days=1), "2200-12-31", freq="W-SUN")
+            self._holidays_both_weeks = CustomBusinessDay(
+                holidays=[*self.adhoc_holidays, *fridays.to_numpy("datetime64[D]"), *sundays.to_numpy("datetime64[D]")],
+                weekmask="Sun Mon Tue Wed Thu Fri",
+            )
+        return self._holidays_both_weeks
+
     @property
     def special_closes(self) -> list[Any]:
         # Friday sessions (from 2026-01-05) end at 13:34, before Shabbat
