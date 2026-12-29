@@ -32,5 +32,5 @@ def test_christmas_eve_does_not_create_closed_sessions() -> None:
             pd.Timestamp("2026-12-24"),
         ]
         close = schedule.loc[pd.Timestamp("2026-12-23"), "market_close"]
-        minute = 0 if calendar == CBOEEquityOptionsExchangeCalendar else 15
+        minute = 15 if calendar == CBOEIndexOptionsExchangeCalendar else 0
         assert close == pd.Timestamp(f"2026-12-23 15:{minute:02d}", tz=cal.tz)

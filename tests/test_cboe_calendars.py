@@ -143,6 +143,26 @@ def test_independence_day_early_closes():
                 )
 
 
+def test_cfe_regular_close_moved_to_1500_in_december_2021():
+    # Cboe notice C2021102603: from 2021-12-06 the regular trading hours of VX futures end at 3:00 p.m. CT
+    cfe = CFEExchangeCalendar()
+    schedule = cfe.schedule("2021-12-01", "2026-12-31", tz=cfe.tz)
+    closes = schedule["market_close"].dt.strftime("%H:%M")
+    assert closes["2021-12-03"] == "15:15"
+    assert closes["2021-12-06"] == "15:00"
+    assert closes["2026-12-23"] == "15:00"
+
+    # early closes keep their time and are still the only early closes
+    assert closes["2026-11-27"] == closes["2026-12-24"] == "12:15"
+    early_closes = cfe.early_closes(schedule)
+    assert (early_closes["market_close"].dt.strftime("%H:%M") == "12:15").all()
+
+    # index options still trade until 3:15 p.m. CT
+    options = CBOEIndexOptionsExchangeCalendar()
+    schedule = options.schedule("2026-12-23", "2026-12-23", tz=options.tz)
+    assert schedule["market_close"].dt.strftime("%H:%M").tolist() == ["15:15"]
+
+
 if __name__ == "__main__":
     for ref, obj in locals().copy().items():
         if ref.startswith("test_"):
