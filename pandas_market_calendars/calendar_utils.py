@@ -70,7 +70,13 @@ def mark_session(
     :param closed: Which side of each interval should be closed (inclusive)
         left: == [start, end)
         right: == (start, end]
+    :raises ValueError: If ``closed`` is not ``"left"`` or ``"right"``, if ``schedule`` does not
+        contain at least one complete session column pair, or if ``schedule`` does not cover the
+        ``timestamps`` range.
     """
+    if closed not in ("left", "right"):
+        raise ValueError(f"closed must be 'left' or 'right', got {closed!r}.")
+
     if label_map is None:
         label_map = {}
 
@@ -94,6 +100,12 @@ def mark_session(
     _extend_statement("post", {"market_close", "post"})
 
     # ---- ---- ---- Error Check ---- ---- ----
+    if not needed_cols:
+        raise ValueError(
+            "Schedule must contain at least one complete session column pair "
+            f"(e.g. 'market_open' and 'market_close'); got columns {list(schedule.columns)}."
+        )
+
     if len(extra_cols := columns - needed_cols) > 0:
         schedule = schedule.drop(columns=[*extra_cols])
         warnings.warn(

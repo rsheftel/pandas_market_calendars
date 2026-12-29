@@ -358,3 +358,58 @@ def test_mark_session_closed_before_trimmed_schedule() -> None:
     timestamps = pd.DatetimeIndex(["2025-01-02 23:33"], tz="Pacific/Pago_Pago").tz_convert("Pacific/Kiritimati")
 
     assert mcal.mark_session(schedule, timestamps).tolist() == ["closed"]
+
+
+def test_mark_session_invalid_closed() -> None:
+    schedule = FakeCalendar().schedule("2024-01-02", "2024-01-05")
+    timestamps = pd.date_range(schedule.iloc[0, 0], schedule.iloc[0, 1], periods=3)
+
+    # Reject unsupported closed string values and non-string values
+    for invalid_closed in ("both", "neither", "invalid", "", None):
+        with pytest.raises(ValueError, match="closed must be 'left' or 'right'"):
+            mcal.mark_session(schedule, timestamps, closed=invalid_closed)  # type: ignore[arg-type]
+
+    # closed is validated before schedule columns are checked
+    incomplete = schedule[["market_open"]]
+    with pytest.raises(ValueError, match="closed must be 'left' or 'right'"):
+        mcal.mark_session(incomplete, timestamps, closed="both")  # type: ignore[arg-type]
+
+
+def test_mark_session_incomplete_or_unrecognized_columns() -> None:
+    cal = FakeETHCalendar()
+    schedule = cal.schedule("2024-01-02", "2024-01-05", market_times="all")
+    timestamps = pd.date_range(schedule["market_open"].iloc[0], schedule["market_close"].iloc[0], periods=3)
+
+    # Single recognized column cannot form any session pair
+    with pytest.raises(ValueError, match="complete session column pair"):
+        mcal.mark_session(schedule[["market_open"]], timestamps)
+
+    with pytest.raises(ValueError, match="complete session column pair"):
+        mcal.mark_session(schedule[["market_close"]], timestamps)
+
+    # Multiple recognized columns that do not form any complete session pair
+    with pytest.raises(ValueError, match="complete session column pair"):
+        mcal.mark_session(schedule[["pre", "post"]], timestamps)
+
+    # Break start without break_end or market_close forms no session pair
+    break_schedule = FakeBreakCalendar().schedule("2024-01-02", "2024-01-05", market_times="all")
+    with pytest.raises(ValueError, match="complete session column pair"):
+        mcal.mark_session(break_schedule[["market_open", "break_start"]], timestamps)
+
+    # Unrecognized columns and zero-column DataFrames
+    unrecognized = pd.DataFrame(
+        {"foo": schedule["market_open"], "bar": schedule["market_close"]},
+        index=schedule.index,
+    )
+    with pytest.raises(ValueError, match="complete session column pair"):
+        mcal.mark_session(unrecognized, timestamps)
+
+    empty_cols = pd.DataFrame(index=schedule.index)
+    with pytest.raises(ValueError, match="complete session column pair"):
+        mcal.mark_session(empty_cols, timestamps)
+
+    # Valid session pair plus extra column still warns and labels sessions
+    with_extra = schedule[["market_open", "market_close"]].assign(extra=schedule["post"])
+    with pytest.warns(UserWarning, match="extra columns"):
+        result = mcal.mark_session(with_extra, timestamps, closed="right").astype("string")
+    assert_series_equal(result, pd.Series(["closed", "rth", "rth"], index=timestamps, dtype="string"))
