@@ -1246,6 +1246,69 @@ def test_open_at_time_without_trading_days():
             cal.is_open_now(empty)
 
 
+def test_open_at_time_rejects_nat_timestamp():
+    cal = FakeCalendar()
+    schedule = cal.schedule("2014-07-01", "2014-07-10")
+
+    # NaT, None, and string "NaT" should raise ValueError rather than IndexError
+    for bad_timestamp in (pd.NaT, None, "NaT"):
+        with pytest.raises(ValueError, match="NaT"):
+            cal.open_at_time(schedule, bad_timestamp)
+
+    # Also validate NaT when only_rth or include_close is enabled
+    with pytest.raises(ValueError, match="NaT"):
+        cal.open_at_time(schedule, pd.NaT, include_close=True, only_rth=True)
+
+
+def test_open_at_time_rejects_missing_market_time_columns():
+    cal = FakeCalendar()
+    schedule = cal.schedule("2010-01-08", "2010-01-14", interruptions=True)
+    ts = pd.Timestamp("2010-01-11 03:30", tz="UTC")
+
+    # 0-column schedules (both string-indexed empty columns and default RangeIndex)
+    for empty_cols in (schedule[[]], pd.DataFrame(), pd.DataFrame(index=schedule.index)):
+        with pytest.raises(ValueError, match="non-interruption market_time column"):
+            cal.open_at_time(empty_cols, ts)
+
+    # Interruption-only schedule has no non-interruption market_time columns
+    interr_only = schedule[["interruption_start_1", "interruption_end_1"]]
+    with pytest.raises(ValueError, match="non-interruption market_time column"):
+        cal.open_at_time(interr_only, ts)
+
+
+def test_open_at_time_only_rth_requires_market_open_and_close():
+    cal = FakeETHCalendar()
+    ts = pd.Timestamp("2014-07-02 14:00", tz="UTC")
+
+    # Schedule missing both market_open and market_close works when only_rth=False, raises when only_rth=True
+    eth_only = cal.schedule("2014-07-01", "2014-07-03", market_times=["pre", "post"])
+    assert cal.open_at_time(eth_only, ts, only_rth=False) is True
+    with pytest.raises(ValueError, match="only_rth=True requires 'market_open' and 'market_close'"):
+        cal.open_at_time(eth_only, ts, only_rth=True)
+
+    # Schedule missing only market_close
+    missing_close = cal.schedule("2014-07-01", "2014-07-03", market_times=["market_open", "post"])
+    with pytest.raises(ValueError, match="only_rth=True requires 'market_open' and 'market_close'"):
+        cal.open_at_time(missing_close, ts, only_rth=True)
+
+    # Schedule missing only market_open
+    missing_open = cal.schedule("2014-07-01", "2014-07-03", market_times=["pre", "market_close"])
+    with pytest.raises(ValueError, match="only_rth=True requires 'market_open' and 'market_close'"):
+        cal.open_at_time(missing_open, ts, only_rth=True)
+
+    # 0-column and interruption-only schedules with only_rth=True also raise ValueError
+    interr_only = pd.DataFrame(
+        {
+            "interruption_start_1": [pd.Timestamp("2014-07-02 13:45", tz="UTC")],
+            "interruption_end_1": [pd.Timestamp("2014-07-02 13:50", tz="UTC")],
+        },
+        index=pd.DatetimeIndex(["2014-07-02"]),
+    )
+    for bad_sched in (pd.DataFrame(), eth_only[[]], interr_only):
+        with pytest.raises(ValueError, match="only_rth=True requires 'market_open' and 'market_close'"):
+            cal.open_at_time(bad_sched, ts, only_rth=True)
+
+
 def test_open_at_time():
     cal = FakeCalendar()
 
