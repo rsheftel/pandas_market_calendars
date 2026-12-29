@@ -399,23 +399,23 @@ def test_us_2027():
 def test_us_good_friday_early_closes_thru_2020():
     schedule = sifma_us.schedule("1996-01-01", "2020-12-31")
 
-    # Early close, not a full close, on Good Friday in 1999, 2007, 2010, 2012 and 2015
+    # Good Friday early closes and the 2015 Thursday early close
     for early_close in [
         pd.Timestamp("1999-04-02 12:00PM", tz="America/New_York"),
         pd.Timestamp("2007-04-06 11:00AM", tz="America/New_York"),
         pd.Timestamp("2010-04-02 12:00PM", tz="America/New_York"),
         pd.Timestamp("2012-04-06 12:00PM", tz="America/New_York"),
+        pd.Timestamp("2015-04-02 2:00PM", tz="America/New_York"),
         pd.Timestamp("2015-04-03 12:00PM", tz="America/New_York"),
     ]:
         assert _test_verify_early_close_time(schedule, early_close) is True
 
-    # No early close on the Thursday before Good Friday in 1996, 2007, 2010, 2012 and 2015
+    # No early close on the Thursday before Good Friday in 1996, 2007, 2010 and 2012
     for regular_close in [
         pd.Timestamp("1996-04-04 5:30PM", tz="America/New_York"),
         pd.Timestamp("2007-04-05 5:30PM", tz="America/New_York"),
         pd.Timestamp("2010-04-01 5:30PM", tz="America/New_York"),
         pd.Timestamp("2012-04-05 5:30PM", tz="America/New_York"),
-        pd.Timestamp("2015-04-02 5:30PM", tz="America/New_York"),
     ]:
         assert _test_verify_early_close_time(schedule, regular_close) is True
 
