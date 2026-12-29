@@ -15,6 +15,7 @@
 import pickle
 from datetime import time
 from itertools import chain
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 import exchange_calendars as ecal
@@ -1543,6 +1544,53 @@ def test_mirror():
     assert not isinstance(ecal_iepa, mcal_iepa.__class__)
 
     assert isinstance(ecal_iepa, mcal_iepa._ec.__class__)
+
+
+def test_mirror_init_called_once():
+    # Instantiating a mirrored calendar should invoke __init__ exactly once
+    init_calls = []
+    original_init = TradingCalendar.__init__
+
+    def tracked_init(self, *args, **kwargs):
+        init_calls.append((type(self).__name__, args, kwargs))
+        return original_init(self, *args, **kwargs)
+
+    with patch.object(TradingCalendar, "__init__", tracked_init):
+        iepa = get_calendar("IEPA")
+
+    assert len(init_calls) == 1
+    assert iepa.open_offset == -1
+    assert iepa._EC_NOT_INITIALIZED
+
+    # Explicit TradingCalendar subclass (XTAE) also runs __init__ once
+    init_calls.clear()
+    with patch.object(TradingCalendar, "__init__", tracked_init):
+        xtae = get_calendar("XTAE")
+
+    assert len(init_calls) == 1
+    assert xtae.name == "XTAE"
+
+    # Passing open_time override to a mirrored calendar with discontinued times preserves discontinued_market_times
+    init_calls.clear()
+    with patch.object(TradingCalendar, "__init__", tracked_init):
+        xkrx = get_calendar("XKRX", open_time=time(10, 0))
+
+    assert len(init_calls) == 1
+    assert xkrx.open_time == time(10, 0)
+    assert xkrx.has_discontinued
+    assert set(xkrx.discontinued_market_times.keys()) == {"break_start", "break_end"}
+    assert xkrx.discontinued_market_times["break_start"] == pd.Timestamp("2000-05-22")
+    assert xkrx.discontinued_market_times["break_end"] == pd.Timestamp("2000-05-22")
+
+    # Unpickling does not spuriously invoke __init__ and preserves state
+    init_calls.clear()
+    with patch.object(TradingCalendar, "__init__", tracked_init):
+        restored = pickle.loads(pickle.dumps(xkrx))
+
+    assert len(init_calls) == 0
+    assert restored.open_time == time(10, 0)
+    assert restored.has_discontinued
+    assert dict(restored.discontinued_market_times) == dict(xkrx.discontinued_market_times)
 
 
 def test_mirror_cloudpickle_round_trip_preserves_registry():
