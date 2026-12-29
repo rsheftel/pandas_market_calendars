@@ -436,7 +436,7 @@ class TASEExchangeCalendar(MarketCalendar):
     Exchange calendar for TASE Stock Exchange
 
     TASE moved from a Sunday-Thursday to a Monday-Friday trading week effective
-    2026-01-05; the last Sunday session was 2026-01-04. Friday sessions close
+    2026-01-05; the last Sunday session was 2025-12-28. Friday sessions close
     early, ahead of Shabbat.
     https://www.tase.co.il/en/content/knowledge_center/trading_vacation_schedule/
 
@@ -449,7 +449,7 @@ class TASEExchangeCalendar(MarketCalendar):
     Open Time: 10:00 AM Asia/Jerusalem (9:45 AM until 2020-01-30)
     Close Time: 5:14 PM Asia/Jerusalem (4:14 PM until 2013-06-13)
     Friday Close Time: 1:34 PM Asia/Jerusalem
-    Sunday Close Time until 2026-01-04: 3:39 PM Asia/Jerusalem (4:14 PM until 2020-03-01)
+    Sunday Close Time until 2025-12-28: 3:39 PM Asia/Jerusalem (4:14 PM until 2020-03-01)
     Close Time on the interim days of Passover and Sukkot: 2:14 PM Asia/Jerusalem
 
     Trading closed an hour later from 2013-06-16, except on Sundays, and Sundays closed earlier from 2020-03-08
@@ -490,9 +490,9 @@ class TASEExchangeCalendar(MarketCalendar):
         "market_close": ((None, time(16, 14)), ("2013-06-16", time(17, 14))),
     }
 
-    # Last session of the Sunday-Thursday trading week; Monday-Friday trading
-    # started 2026-01-05
-    _sunday_end = Timestamp("2026-01-04", tz="UTC")
+    # End the Sunday-Thursday week on Saturday so that Friday 2026-01-02 and Sunday 2026-01-04 are both closed.
+    # https://www.tase.co.il/he/content/about/tradingdays_change
+    _sunday_end = Timestamp("2026-01-03", tz="UTC")
 
     @property
     def name(self) -> str:
@@ -521,7 +521,7 @@ class TASEExchangeCalendar(MarketCalendar):
     def holidays_pre_2026(self) -> CustomBusinessDay:
         """
         TASE traded Sunday-Thursday before the move to a Monday-Friday trading
-        week effective 2026-01-05 (the last Sunday session was 2026-01-04).
+        week effective 2026-01-05 (the last Sunday session was 2025-12-28).
         CustomBusinessDay object that can be used in place of holidays() for
         dates prior to the crossover.
 

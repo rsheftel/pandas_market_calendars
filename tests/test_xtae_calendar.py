@@ -23,6 +23,28 @@ def test_xtae_schedule():
     assert_index_equal(actual, expected)
 
 
+def test_xtae_trading_week_transition():
+    actual = mcal.get_calendar("XTAE").schedule("2025-12-28", "2026-01-12").index
+
+    expected = pd.DatetimeIndex(
+        [
+            pd.Timestamp("2025-12-28"),  # Last Sunday session
+            pd.Timestamp("2025-12-29"),
+            pd.Timestamp("2025-12-30"),
+            pd.Timestamp("2025-12-31"),
+            pd.Timestamp("2026-01-01"),  # Thu
+            pd.Timestamp("2026-01-05"),  # Mon, first Monday-Friday week
+            pd.Timestamp("2026-01-06"),
+            pd.Timestamp("2026-01-07"),
+            pd.Timestamp("2026-01-08"),
+            pd.Timestamp("2026-01-09"),  # Fri, first Friday session
+            pd.Timestamp("2026-01-12"),  # Mon (no Sunday session on Jan 11)
+        ]
+    )
+
+    assert_index_equal(actual, expected)
+
+
 def test_xtae_interim_days_have_one_close():
     xtae = mcal.get_calendar("XTAE")
     closes = {

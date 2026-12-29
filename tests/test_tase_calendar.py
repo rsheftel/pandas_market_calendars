@@ -24,17 +24,15 @@ def test_tase_pre_2026_week_is_sunday_to_thursday():
 
 
 def test_tase_trading_week_transition():
-    # Last Sunday session was 2026-01-04; Monday-Friday trading from 2026-01-05
     actual = mcal.get_calendar("TASE").schedule("2025-12-28", "2026-01-12").index
 
     expected = pd.DatetimeIndex(
         [
-            pd.Timestamp("2025-12-28"),  # Sun
+            pd.Timestamp("2025-12-28"),  # Last Sunday session
             pd.Timestamp("2025-12-29"),
             pd.Timestamp("2025-12-30"),
             pd.Timestamp("2025-12-31"),
             pd.Timestamp("2026-01-01"),  # Thu
-            pd.Timestamp("2026-01-04"),  # Sun, last Sunday session
             pd.Timestamp("2026-01-05"),  # Mon, first Monday-Friday week
             pd.Timestamp("2026-01-06"),
             pd.Timestamp("2026-01-07"),
@@ -116,9 +114,9 @@ def test_tase_regular_and_sunday_closes():
     }
 
     # last Sunday session
+    assert _closing_times("2025-12-28", "2025-12-28") == {"2025-12-28": "15:39"}
     assert _closing_times("2026-01-01", "2026-01-05") == {
         "2026-01-01": "17:14",
-        "2026-01-04": "15:39",  # Sun
         "2026-01-05": "17:14",
     }
 
