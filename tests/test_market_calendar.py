@@ -1395,6 +1395,89 @@ def test_open_at_time_interruptions():
     assert cal.open_at_time(sched, "2010-01-13 17:05:00", only_rth=True) is False
 
 
+def test_open_at_time_tied_timestamps_canonical_order():
+    # CME_Equity post-2021-06-28 zero-length break (break_start == break_end == 15:15 CT)
+    cme = get_calendar("CME_Equity")
+    canonical = cme.schedule(
+        "2021-07-01",
+        "2021-07-02",
+        market_times=["market_open", "break_start", "break_end", "market_close"],
+    )
+    swapped_break = cme.schedule(
+        "2021-07-01",
+        "2021-07-02",
+        market_times=["market_open", "break_end", "break_start", "market_close"],
+    )
+    reversed_cols = cme.schedule(
+        "2021-07-01",
+        "2021-07-02",
+        market_times=["market_close", "break_end", "break_start", "market_open"],
+    )
+
+    for sched in (canonical, swapped_break, reversed_cols):
+        assert cme.open_at_time(sched, pd.Timestamp("2021-07-01 15:14", tz="America/Chicago")) is True
+        assert cme.open_at_time(sched, pd.Timestamp("2021-07-01 15:15", tz="America/Chicago")) is True
+        assert (
+            cme.open_at_time(sched, pd.Timestamp("2021-07-01 15:15", tz="America/Chicago"), include_close=True) is True
+        )
+        assert cme.open_at_time(sched, pd.Timestamp("2021-07-01 15:30", tz="America/Chicago")) is True
+        assert cme.open_at_time(sched, pd.Timestamp("2021-07-01 15:30", tz="America/Chicago"), only_rth=True) is True
+        assert cme.open_at_time(sched, pd.Timestamp("2021-07-01 16:00", tz="America/Chicago")) is False
+        assert (
+            cme.open_at_time(sched, pd.Timestamp("2021-07-01 16:00", tz="America/Chicago"), include_close=True) is True
+        )
+
+    # CME_Equity 2005-2012 era where break_start == break_end == market_close == 15:15 CT
+    legacy_swapped = cme.schedule(
+        "2010-07-01",
+        "2010-07-02",
+        market_times=["market_open", "market_close", "break_end", "break_start"],
+    )
+    assert cme.open_at_time(legacy_swapped, pd.Timestamp("2010-07-01 15:14", tz="America/Chicago")) is True
+    assert cme.open_at_time(legacy_swapped, pd.Timestamp("2010-07-01 15:15", tz="America/Chicago")) is False
+    assert (
+        cme.open_at_time(legacy_swapped, pd.Timestamp("2010-07-01 15:15", tz="America/Chicago"), include_close=True)
+        is True
+    )
+    assert cme.open_at_time(legacy_swapped, pd.Timestamp("2010-07-01 15:20", tz="America/Chicago")) is False
+
+    # Synthetic schedule with tied pre/open, zero-length break, tied close/post, and interruptions
+    cal = FakeBreakCalendar()
+    cal.add_time("pre", time(9, 30))
+    cal.change_time("break_end", time(10, 0))
+    cal.add_time("post", time(12, 0))
+    sched_canonical = cal.schedule("2010-01-08", "2010-01-14", market_times="all", interruptions=True)
+    reordered = [
+        "interruption_start_1",
+        "interruption_end_1",
+        "interruption_start_2",
+        "interruption_end_2",
+        "post",
+        "market_close",
+        "break_end",
+        "break_start",
+        "market_open",
+        "pre",
+    ]
+    sched_scrambled = sched_canonical[reordered]
+
+    expected_open = [
+        ("2010-01-11 14:30:00", False, True),  # pre == market_open (09:30 ET)
+        ("2010-01-11 14:42:00", False, False),  # start of interruption (14:42-14:44)
+        ("2010-01-11 14:42:00", True, True),  # start of interruption with include_close=True
+        ("2010-01-11 15:00:00", False, True),  # break_start == break_end (10:00 ET)
+        ("2010-01-11 15:30:00", False, True),  # after zero-length break
+        ("2010-01-11 17:00:00", False, False),  # market_close == post (12:00 ET)
+        ("2010-01-11 17:00:00", True, True),  # market_close == post with include_close=True
+        ("2010-01-11 17:05:00", False, False),  # after close/post
+        ("2010-01-13 14:30:00", False, False),  # interruption_start_1 tied with market_open/pre
+    ]
+    for ts, include_close, expected in expected_open:
+        for only_rth in (False, True):
+            assert cal.open_at_time(sched_canonical, ts, include_close=include_close, only_rth=only_rth) is expected
+            assert cal.open_at_time(sched_scrambled, ts, include_close=include_close, only_rth=only_rth) is expected
+
+
 def test_is_open_now(patch_get_current_time):
     cal = FakeCalendar()
 

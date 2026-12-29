@@ -1034,17 +1034,20 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
                 "or includes market_times that are not represented in the open_close_map."
             )
 
+        oc_cols = [col for col in self._oc_market_times if col in cols]
+        ordered_cols = oc_cols + list(cols[interrs])
+
         if only_rth:
             lowest, highest = "market_open", "market_close"
         else:
-            cols = cols[~interrs]
-            ix = cols.map(self._oc_market_times.index)
-            lowest, highest = cols[ix == ix.min()][0], cols[ix == ix.max()][0]
+            lowest, highest = oc_cols[0], oc_cols[-1]
 
         if schedule.empty or timestamp < schedule[lowest].iat[0] or timestamp > schedule[highest].iat[-1]:
             raise ValueError("The provided timestamp is not covered by the schedule")
 
-        day = schedule[schedule[lowest].le(timestamp)].iloc[-1].dropna().sort_values()
+        # Reorder to canonical market_times order and use a stable sort so tied timestamps resolve deterministically
+        day = schedule[schedule[lowest].le(timestamp)].iloc[-1].loc[ordered_cols].dropna()
+        day = day.sort_values(kind="mergesort")
         day = day.loc[lowest:highest]
         day = day.index.to_series(index=day)
 
