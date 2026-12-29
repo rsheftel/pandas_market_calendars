@@ -17,7 +17,7 @@ import contextlib
 import warnings
 from abc import ABCMeta, abstractmethod
 from datetime import time
-from typing import Any, Literal
+from typing import Any, Literal, overload
 
 import pandas as pd
 from pandas.tseries.holiday import AbstractHolidayCalendar
@@ -480,8 +480,17 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
     def get_special_times_adhoc(self, market_time: str) -> list[Any]:
         return getattr(self, "special_" + market_time + "_adhoc", [])
 
-    def get_offset(self, market_time: str) -> int:
-        return self._off(self.get_time(market_time, all_times=True)[-1])
+    @overload
+    def get_offset(self, market_time: Literal["market_open", "market_close"]) -> int: ...
+
+    @overload
+    def get_offset(self, market_time: str) -> int | None: ...
+
+    def get_offset(self, market_time: str) -> int | None:
+        times = self.get_time(market_time, all_times=True)
+        if times is None:
+            return None
+        return self._off(times[-1])
 
     @property
     def open_offset(self) -> int:

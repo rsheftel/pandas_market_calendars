@@ -265,12 +265,37 @@ def test_get_offset():
 
     assert cal.open_offset == 0
     assert cal.close_offset == 0
+    assert cal.get_offset("break_start") == 0
+    assert cal.get_offset("break_end") == 0
 
     cal.change_time("market_open", (time(10), -1))
     cal.change_time("market_close", (time(10), 5))
+    cal.change_time("break_start", (time(11, 30), 1))
 
     assert cal.get_offset("market_open") == -1
     assert cal.get_offset("market_close") == 5
+    assert cal.get_offset("break_start") == 1
+
+    # Removing break times makes get_offset return None instead of raising TypeError
+    cal.remove_time("break_start")
+    assert cal.get_offset("break_start") is None
+
+    # Calendars without breaks return None for break_start / break_end
+    no_break_cal = FakeCalendar()
+    assert no_break_cal.get_offset("break_start") is None
+    assert no_break_cal.get_offset("break_end") is None
+
+    nyse = get_calendar("NYSE")
+    assert nyse.get_offset("break_start") is None
+    assert nyse.get_offset("break_end") is None
+
+    # Unknown non-break market times still raise KeyError; missing market_open raises NotImplementedError
+    with pytest.raises(KeyError):
+        no_break_cal.get_offset("pre")
+
+    no_break_cal.remove_time("market_open")
+    with pytest.raises(NotImplementedError):
+        no_break_cal.get_offset("market_open")
 
 
 def test_special_dates():
