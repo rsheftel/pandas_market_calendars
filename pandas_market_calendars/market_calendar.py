@@ -1105,7 +1105,7 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
     def is_different(self, col: pd.Series, diff: Any = None) -> pd.Series:
         if diff is None:
             diff = pd.Series.ne
-        normal = self.days_at_time(col.index, col.name)
+        normal = self.days_at_time(col.index, col.name).set_axis(col.index)
         return diff(col.dt.tz_convert("UTC"), normal)
 
     def early_closes(self, schedule: pd.DataFrame) -> pd.DataFrame:

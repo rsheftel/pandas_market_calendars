@@ -1235,6 +1235,60 @@ def test_late_opens():
     assert cal.late_opens(schedule).empty
 
 
+def test_is_different_tz_aware_schedule_index():
+    # NYSE early_closes with UTC-localized and exchange-tz-localized schedule index
+    nyse = get_calendar("NYSE")
+    nyse_schedule = nyse.schedule("2023-07-01", "2023-07-10")
+    expected_nyse_early = nyse.early_closes(nyse_schedule)
+    assert list(expected_nyse_early.index) == [pd.Timestamp("2023-07-03")]
+
+    for index_tz in ("UTC", "America/New_York"):
+        localized = nyse_schedule.copy()
+        localized.index = localized.index.tz_localize(index_tz)
+
+        actual_early = nyse.early_closes(localized)
+        expected_early = expected_nyse_early.copy()
+        expected_early.index = expected_early.index.tz_localize(index_tz)
+        assert_frame_equal(actual_early, expected_early)
+
+        actual_late = nyse.late_opens(localized)
+        assert actual_late.empty
+        assert str(actual_late.index.tz) == index_tz
+
+    # FakeCalendar early_closes, late_opens, and direct is_different with tz-aware index
+    cal = FakeCalendar()
+    fake_schedule = cal.schedule("2016-12-10", "2016-12-20", tz="America/New_York")
+    expected_early_naive = cal.early_closes(fake_schedule)
+    expected_late_naive = cal.late_opens(fake_schedule)
+    expected_diff_naive = cal.is_different(fake_schedule["market_open"])
+    assert list(expected_early_naive.index) == [pd.Timestamp("2016-12-14")]
+    assert list(expected_late_naive.index) == [pd.Timestamp("2016-12-13")]
+
+    localized_fake = fake_schedule.copy()
+    localized_fake.index = localized_fake.index.tz_localize("UTC")
+
+    actual_early_utc = cal.early_closes(localized_fake)
+    expected_early_utc = expected_early_naive.copy()
+    expected_early_utc.index = expected_early_utc.index.tz_localize("UTC")
+    assert_frame_equal(actual_early_utc, expected_early_utc)
+
+    actual_late_utc = cal.late_opens(localized_fake)
+    expected_late_utc = expected_late_naive.copy()
+    expected_late_utc.index = expected_late_utc.index.tz_localize("UTC")
+    assert_frame_equal(actual_late_utc, expected_late_utc)
+
+    actual_diff_utc = cal.is_different(localized_fake["market_open"])
+    expected_diff_utc = expected_diff_naive.set_axis(localized_fake.index)
+    assert_series_equal(actual_diff_utc, expected_diff_utc)
+
+    # Empty schedule with tz-aware index
+    empty_schedule = nyse.schedule("2024-01-06", "2024-01-07")
+    empty_schedule.index = empty_schedule.index.tz_localize("UTC")
+    assert nyse.early_closes(empty_schedule).empty
+    assert nyse.late_opens(empty_schedule).empty
+    assert str(nyse.early_closes(empty_schedule).index.tz) == "UTC"
+
+
 def test_open_at_time_without_trading_days():
     cal = FakeCalendar()
     typed = cal.schedule("2014-07-02", "2014-07-02", tz="America/New_York").iloc[:0]
