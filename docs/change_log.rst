@@ -3,6 +3,7 @@ Change Log
 
 5.7.4 (12/25/2026)
 ~~~~~~~~~~~~~~~~~~
+- Closed CFE at 15:00 instead of 15:15 Chicago time on regular days from December 6, 2021, when Cboe moved the end of regular trading hours for VX futures (PR #652)
 - Restored the 14:00 early close of SIFMA_US on Thursday, April 2, 2015, the day before Good Friday, which PR #548 had made a regular session (PR #651)
 - Added the 23 make-up Saturday sessions of XTAI, TAIFEX and TAIFEX_Day from 2006-10-14 to 2018-12-22 as ad hoc sessions, with the Friday after-hours session counting toward the Saturday on TAIFEX since the after-hours launch (PR #648)
 - Fixed HKEX using the Asia/Shanghai time zone instead of Asia/Hong_Kong, which put its sessions an hour off in UTC in the summers of 1986 to 1991, when only mainland China was on daylight saving time, and in the years before 1980 when only Hong Kong was (PR #614)
