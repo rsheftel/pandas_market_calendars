@@ -317,3 +317,52 @@ def test_jpx_historical_trading_hours():
         "14:30",
         "15:00",
     ]
+
+
+def test_jpx_first_and_last_trading_days_are_half_days_until_2009():
+    # JPX, "Transition of Trading Holidays": half-day trading on the "first and last trading days of the year" is
+    # "abolished" from Dec. 30, 2009
+    # https://www.jpx.co.jp/english/equities/trading/domestic/tvdivq0000006blj-att/tradinghours_eg.pdf
+    jpx = JPXExchangeCalendar()
+
+    # only the morning session, which ends at 11:00
+    half_days = [
+        "1949-12-28",
+        "1950-01-04",
+        "1984-12-28",
+        "1985-01-04",
+        "1987-01-05",  # January 4 is a Sunday
+        "1988-12-28",
+        "1989-01-04",
+        "1989-12-29",  # December 30 is a Saturday
+        "1990-01-04",
+        "1992-01-06",  # January 4 is a Saturday
+        "2007-12-28",  # December 30 is a Sunday
+        "2008-12-30",
+        "2009-01-05",  # January 4 is a Sunday
+    ]
+    for date in half_days:
+        schedule = jpx.schedule(date, date, tz="Asia/Tokyo")
+        assert schedule.loc[date, "market_close"] == pd.Timestamp(f"{date} 11:00", tz="Asia/Tokyo")
+        bars = mcal.date_range(schedule, "30min").strftime("%H:%M").tolist()
+        assert bars == ["09:30", "10:00", "10:30", "11:00"]
+
+    full_days = [
+        "1985-12-27",  # the last trading day was Saturday, December 28
+        "1986-01-06",  # the first trading day was Saturday, January 4
+        "1989-12-28",
+        "2009-01-06",
+        "2009-12-30",
+        "2010-01-04",
+    ]
+    for date in full_days:
+        schedule = jpx.schedule(date, date, tz="Asia/Tokyo")
+        assert schedule.loc[date, "market_close"] == pd.Timestamp(f"{date} 15:00", tz="Asia/Tokyo")
+
+    # none before the exchange reopened on May 16, 1949
+    assert jpx.special_closes[0][1].holidays("1945-01-01", "1949-12-27").empty
+
+    # two half days a year from 1990 to 2008, one in 2009 and none after
+    schedule = jpx.schedule("1990-01-01", "2026-12-31")
+    early = jpx.early_closes(schedule)
+    assert early.groupby(early.index.year).size().to_dict() == {**dict.fromkeys(range(1990, 2009), 2), 2009: 1}
