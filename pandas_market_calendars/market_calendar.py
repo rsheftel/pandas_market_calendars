@@ -598,6 +598,27 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
             )
         return self._holidays
 
+    @staticmethod
+    def _normalize_valid_days_bound(bound: Any, tz: Any) -> Any:
+        """
+        Convert a tz-aware bound to the target timezone (or strip tz when tz is None)
+        so ``pd.date_range`` never fails on mismatched bound and target time zones.
+
+        :param bound: start or end date bound
+        :param tz: target time zone or None
+        :return: normalized naive Timestamp, or the original None/NaT sentinel
+        """
+        if bound is None:
+            return None
+        ts = pd.Timestamp(bound)
+        if pd.isna(ts):
+            return ts
+        if ts.tz is not None:
+            if tz is not None:
+                ts = ts.tz_convert(tz)
+            ts = ts.tz_localize(None)
+        return ts.normalize()
+
     def valid_days(self, start_date: Any, end_date: Any, tz: Any = "UTC") -> pd.DatetimeIndex:
         """
         Get a DatetimeIndex of valid open business days.
@@ -607,6 +628,8 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
         :param tz: time zone in either string or pytz.timezone
         :return: DatetimeIndex of valid business days
         """
+        start_date = self._normalize_valid_days_bound(start_date, tz)
+        end_date = self._normalize_valid_days_bound(end_date, tz)
         days = pd.date_range(start_date, end_date, freq=self.holidays(), normalize=True, tz=tz)
         sessions = self.adhoc_sessions
         if not sessions:
