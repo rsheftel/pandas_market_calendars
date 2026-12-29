@@ -3,6 +3,7 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from pandas_market_calendars.calendars.iex import IEXExchangeCalendar
 from pandas_market_calendars.calendars.nyse import NYSEExchangeCalendar
@@ -70,3 +71,73 @@ def test_valid_days_tz_aware_start():
     # still limited to the exchange's opening date
     trading_days = iex.valid_days(pd.Timestamp("2010-01-01", tz="UTC"), "2013-08-30")
     assert trading_days[0] == pd.Timestamp("2013-08-26", tz="UTC")
+
+
+def test_date_range_htf_end_before_launch_returns_empty():
+    empty = pd.DatetimeIndex([], dtype="datetime64[ns]")
+
+    # end + periods before IEX opened should not shift end forward to launch
+    pd.testing.assert_index_equal(iex.date_range_htf("1D", end="2012-12-31", periods=5), empty)
+    pd.testing.assert_index_equal(iex.date_range_htf("1W", end="2012-12-31", periods=5), empty)
+    pd.testing.assert_index_equal(iex.date_range_htf("1M", end="2012-12-31", periods=5), empty)
+
+    # start + end both before IEX opened
+    pd.testing.assert_index_equal(iex.date_range_htf("1D", "2012-01-01", "2012-12-31"), empty)
+
+    # tz-aware end before launch compares cleanly
+    for tz in ("UTC", "America/New_York"):
+        end = pd.Timestamp("2012-12-31", tz=tz)
+        pd.testing.assert_index_equal(iex.date_range_htf("1D", end=end, periods=5), empty)
+
+    # end on launch Sunday (no IEX session on or before 2013-08-25)
+    pd.testing.assert_index_equal(iex.date_range_htf("1D", end="2013-08-25", periods=5), empty)
+
+    # input validation still applies before launch
+    with pytest.raises(ValueError, match="Start-Date must be before the End-Date"):
+        iex.date_range_htf("1D", "2012-12-31", "2012-01-01")
+    with pytest.raises(ValueError, match="Frequency must be '1D' or Higher"):
+        iex.date_range_htf("1h", end="2012-12-31", periods=5)
+
+
+def test_date_range_htf_periods_from_end_floors_at_launch():
+    # straddling launch with end + periods drops pre-launch NYSE sessions
+    expected_2d = pd.DatetimeIndex(["2013-08-26", "2013-08-27"], dtype="datetime64[ns]")
+    pd.testing.assert_index_equal(iex.date_range_htf("1D", end="2013-08-27", periods=5), expected_2d)
+
+    # tz-aware end straddling launch
+    for tz in ("UTC", "America/New_York"):
+        end = pd.Timestamp("2013-08-27", tz=tz)
+        pd.testing.assert_index_equal(iex.date_range_htf("1D", end=end, periods=5), expected_2d)
+
+    # multi-day stride, weekly, and monthly straddling launch
+    pd.testing.assert_index_equal(
+        iex.date_range_htf("2D", end="2013-08-29", periods=5),
+        pd.DatetimeIndex(["2013-08-27", "2013-08-29"], dtype="datetime64[ns]"),
+    )
+    pd.testing.assert_index_equal(
+        iex.date_range_htf("1W", end="2013-09-06", periods=5),
+        pd.DatetimeIndex(["2013-08-30", "2013-09-06"], dtype="datetime64[ns]"),
+    )
+    pd.testing.assert_index_equal(
+        iex.date_range_htf("1W", end="2013-09-06", periods=5, closed="left"),
+        pd.DatetimeIndex(["2013-08-26", "2013-09-03"], dtype="datetime64[ns]"),
+    )
+    pd.testing.assert_index_equal(
+        iex.date_range_htf("1M", end="2013-09-30", periods=5),
+        pd.DatetimeIndex(["2013-08-30", "2013-09-30"], dtype="datetime64[ns]"),
+    )
+
+    # start before launch with periods starts at first IEX session
+    pd.testing.assert_index_equal(
+        iex.date_range_htf("1D", start="2012-01-01", periods=3),
+        pd.DatetimeIndex(["2013-08-26", "2013-08-27", "2013-08-28"], dtype="datetime64[ns]"),
+    )
+
+    # post-launch end + periods is unaffected (Labor Day 2013-09-02 is a holiday)
+    pd.testing.assert_index_equal(
+        iex.date_range_htf("1D", end="2013-09-04", periods=5),
+        pd.DatetimeIndex(
+            ["2013-08-28", "2013-08-29", "2013-08-30", "2013-09-03", "2013-09-04"],
+            dtype="datetime64[ns]",
+        ),
+    )
