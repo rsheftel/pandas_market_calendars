@@ -147,15 +147,13 @@ GoodFriday12pmEarlyCloseAdhoc = [
 ]
 GoodFriday11amEarlyCloseAdhoc = [Timestamp("2007-04-06")]
 # No early close on the Thursday before Good Friday
+# The 2015-04-02 14:00 close follows the usual pre-Good-Friday rule, corroborated by this filing:
+# https://www.sec.gov/Archives/edgar/data/1301123/000119312515065076/d846556d485bpos.htm
 DayBeforeGoodFridayNoEarlyCloseAdhoc = [
     Timestamp("1996-04-04"),
     Timestamp("2007-04-05"),
     Timestamp("2010-04-01"),
     Timestamp("2012-04-05"),
-    # 2015: the March 9, 2015 press release and SIFMA's U.S. Holiday Archive list only the Friday early
-    # close; the 1996-2019 document, which also shows that Friday as a full close, lists the Thursday.
-    # https://www.sifma.org/resources/guides-playbooks/us-holiday-archive
-    Timestamp("2015-04-02"),
 ]
 
 ############################################################
