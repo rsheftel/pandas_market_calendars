@@ -3,6 +3,7 @@ Change Log
 
 5.7.4 (12/25/2026)
 ~~~~~~~~~~~~~~~~~~
+- Fixed the JPX lunch break before November 21, 2011, which used today's 11:30 to 12:30 break for every year: the morning session now ends at 11:00, and the afternoon session follows the JPX trading hours history back to September 11, 1950, such as 13:00 to 15:00 in 1990 (PR #653)
 - Closed CFE at 15:00 instead of 15:15 Chicago time on regular days from December 6, 2021, when Cboe moved the end of regular trading hours for VX futures (PR #652)
 - Restored the 14:00 early close of SIFMA_US on Thursday, April 2, 2015, the day before Good Friday, which PR #548 had made a regular session (PR #651)
 - Added the 23 make-up Saturday sessions of XTAI, TAIFEX and TAIFEX_Day from 2006-10-14 to 2018-12-22 as ad hoc sessions, with the Friday after-hours session counting toward the Saturday on TAIFEX since the after-hours launch (PR #648)
