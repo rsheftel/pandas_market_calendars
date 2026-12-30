@@ -26,7 +26,11 @@ from pandas.tseries.holiday import (
     USThanksgivingDay,
 )
 
-from pandas_market_calendars.calendars.cme_market_times import GRAINS_AND_OILSEEDS_MARKET_TIMES
+from pandas_market_calendars.calendars.cme_market_times import (
+    CME_EQUITY_MODERN_HOURS_START,
+    EQUITY_CLOSE_TIMES_FROM_2012,
+    GRAINS_AND_OILSEEDS_MARKET_TIMES,
+)
 from pandas_market_calendars.holidays.cme import (
     GoodFriday2010,
     GoodFriday2012,
@@ -60,7 +64,6 @@ from pandas_market_calendars.market_calendar import MarketCalendar
 # Oilseed & MGEX Products and Livestock, Dairy & Lumber products are completely closed.
 
 CME_EQUITY_LEGACY_HOURS_START = "2005-09-12"
-CME_EQUITY_MODERN_HOURS_START = "2012-11-19"
 CME_EQUITY_MARKET_PAUSE_END = "2021-06-28"
 
 
@@ -137,7 +140,7 @@ class CMEEquityExchangeCalendar(MarketCalendar):
         "market_close": (
             (None, time(16)),
             (CME_EQUITY_LEGACY_HOURS_START, time(15, 15)),
-            (CME_EQUITY_MODERN_HOURS_START, time(16)),
+            *EQUITY_CLOSE_TIMES_FROM_2012,
         ),
         "break_start": ((None, time(15, 15)),),
         "break_end": (

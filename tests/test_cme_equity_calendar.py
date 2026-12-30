@@ -2,6 +2,7 @@ from datetime import time
 from zoneinfo import ZoneInfo
 
 import pandas as pd
+import pytest
 
 import pandas_market_calendars as mcal
 from pandas_market_calendars.calendars.cme import CMEEquityExchangeCalendar, CMETradeDateCalendar
@@ -93,6 +94,19 @@ def test_historical_trade_date_time_helpers_match_schedule_cutovers():
     assert cme.close_time_on("2012-11-19").hour == 16
     assert cme.break_end_on("2012-11-19").hour == 15
     assert cme.break_end_on("2012-11-19").minute == 30
+
+
+@pytest.mark.parametrize("name", ["CME_Equity", "CBOT_Equity", "CME Globex Equity"])
+def test_equity_regular_close_between_hours_changes(name: str) -> None:
+    cal = mcal.get_calendar(name)
+    schedule = cal.schedule("2012-11-19", "2015-09-21", tz="America/Chicago")
+
+    for date in ("2012-11-19", "2015-09-18"):
+        assert schedule.at[pd.Timestamp(date), "market_close"] == pd.Timestamp(f"{date} 16:15", tz=cal.tz)
+        assert cal.close_time_on(date).minute == 15
+    assert schedule.at[pd.Timestamp("2013-11-29"), "market_close"] == pd.Timestamp("2013-11-29 12:15", tz=cal.tz)
+    assert schedule.at[pd.Timestamp("2015-09-21"), "market_close"] == pd.Timestamp("2015-09-21 16:00", tz=cal.tz)
+    assert cal.close_time_on("2015-09-21").minute == 0
 
 
 def test_equity_market_pause_eliminated_on_june_28_2021():
