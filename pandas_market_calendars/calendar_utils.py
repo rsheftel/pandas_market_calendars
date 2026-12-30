@@ -41,7 +41,8 @@ def mark_session(
     """
     Return a Series that denotes the trading session of each timestamp in a DatetimeIndex.
     The returned Series's Index is the provided Datetime Index, the Series's values
-    are the timestamps' corresponding session.
+    are the timestamps' corresponding session. An empty DatetimeIndex returns
+    an empty categorical Series. An empty schedule cannot cover nonempty timestamps.
 
     PARAMETERS:
 
@@ -71,6 +72,12 @@ def mark_session(
         left: == [start, end)
         right: == (start, end]
     """
+    if timestamps.empty:
+        return pd.Series(index=timestamps, dtype="category")
+
+    if schedule.empty:
+        raise ValueError("Insufficient Schedule. The schedule contains no market times.")
+
     if label_map is None:
         label_map = {}
 
