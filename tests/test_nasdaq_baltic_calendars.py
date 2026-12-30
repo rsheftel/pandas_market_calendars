@@ -57,7 +57,7 @@ def test_riga_other_holidays_closed():
         "2026-01-02",
         "2026-06-22",
     ]
-    assert not cal.valid_days("2006-01-01", "2026-12-31", tz=None).isin(holidays).any()
+    assert not cal.valid_days("2006-01-01", "2026-12-31", tz=None).isin(pd.DatetimeIndex(holidays)).any()
 
     # the days next to a long weekend stay open
     actual = cal.valid_days("2025-12-30", "2026-01-06", tz=None)
@@ -95,7 +95,7 @@ def test_vilnius_other_holidays_closed():
         "2010-07-05",
         "2011-10-31",
     ]
-    assert not cal.valid_days("2006-01-01", "2026-12-31", tz=None).isin(holidays).any()
+    assert not cal.valid_days("2006-01-01", "2026-12-31", tz=None).isin(pd.DatetimeIndex(holidays)).any()
 
     # the days next to the Easter closure stay open
     actual = cal.valid_days("2008-03-20", "2008-03-26", tz=None)
