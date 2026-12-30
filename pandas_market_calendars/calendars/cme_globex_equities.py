@@ -36,6 +36,7 @@ from pandas_market_calendars.holidays.us import (
 )
 
 from .cme_globex_base import CMEGlobexBaseExchangeCalendar
+from .cme_market_times import EQUITY_CLOSE_TIMES_FROM_2012
 
 
 class CMEGlobexEquitiesExchangeCalendar(CMEGlobexBaseExchangeCalendar):
@@ -43,7 +44,7 @@ class CMEGlobexEquitiesExchangeCalendar(CMEGlobexBaseExchangeCalendar):
 
     regular_market_times = {
         "market_open": ((None, time(17), -1),),  # offset by -1 day
-        "market_close": ((None, time(16)),),
+        "market_close": ((None, time(16)), *EQUITY_CLOSE_TIMES_FROM_2012),
     }
 
     @property
