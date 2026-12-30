@@ -289,6 +289,8 @@ def lunisolar(dt: Any, mapping: Any, func: Any = None, delta: Any = None) -> Any
     if delta:
         new_dt = new_dt + timedelta(delta)
     if func:
-        return func(new_dt)
-    else:
-        return new_dt
+        new_dt = func(new_dt)
+    # Localize mapped dates after applying offsets so DST changes cannot shift midnight.
+    if getattr(dt, "tzinfo", None) is not None and new_dt.tzinfo is None:
+        return new_dt.tz_localize(dt.tzinfo)
+    return new_dt
