@@ -19,7 +19,7 @@ Not covered: products with other hours (FX and gold futures 08:45-16:15, stock f
 08:00-16:15, all with after-hours from 17:25), the 13:30 close of an expiring contract on its last trading day, and
 the Saturday sessions before 2001.
 
-Closures are TWSE's: the XTAI rules from exchange_calendars plus ``TAIFEX_ADHOC_CLOSURES``. Trading days and
+Closures come from the mirrored XTAI calendar, including ``TAIFEX_ADHOC_CLOSURES``. Trading days and
 after-hours sessions match TAIFEX's daily TX data from 2002-01-01 to 2026-11-26, including the make-up Saturdays on
 which both exchanges traded until 2018-12-22 (``SATURDAY_SESSIONS``).
 Before 2002 the XTAI closures differ from TAIFEX's on a few days.
@@ -37,7 +37,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 from pandas.tseries.holiday import AbstractHolidayCalendar
 
-from pandas_market_calendars.holidays.taifex import AFTER_HOURS_FROM, NO_AFTER_HOURS, TAIFEX_ADHOC_CLOSURES
+from pandas_market_calendars.holidays.taifex import AFTER_HOURS_FROM, NO_AFTER_HOURS
 from pandas_market_calendars.market_calendar import MarketCalendar
 
 
@@ -88,7 +88,7 @@ class TAIFEXDayCalendar(MarketCalendar):
 
     @property
     def adhoc_holidays(self) -> list[Any]:
-        return [*self._xtai().adhoc_holidays, *TAIFEX_ADHOC_CLOSURES]
+        return self._xtai().adhoc_holidays
 
     @property
     def adhoc_sessions(self) -> list[Any]:

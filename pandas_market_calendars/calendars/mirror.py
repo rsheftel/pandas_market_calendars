@@ -13,7 +13,7 @@ from pandas.tseries.holiday import Holiday, next_monday
 from pandas.tseries.offsets import CustomBusinessDay
 
 from pandas_market_calendars.holidays.cn import all_holidays as cn_holidays
-from pandas_market_calendars.holidays.taifex import SATURDAY_SESSIONS
+from pandas_market_calendars.holidays.taifex import SATURDAY_SESSIONS, TAIFEX_ADHOC_CLOSURES
 from pandas_market_calendars.market_calendar import HolidayCalendar, MarketCalendar
 
 
@@ -27,6 +27,10 @@ MIRROR_HOLIDAY_START_DATES = {"XNYS": "1885-01-01"}
 # national holidays before 1997 come from the Cabinet Office list:
 # https://www8.cao.go.jp/chosei/shukujitsu/syukujitsu.csv
 MIRROR_ADHOC_HOLIDAYS = {
+    # TWSE and TAIFEX index products share these weekday closures. TAIFEX inherits them from XTAI.
+    # https://www.twse.com.tw/en/trading/holiday.html
+    # https://www.twse.com.tw/en/trading/historical/fmtqik.html
+    "XTAI": TAIFEX_ADHOC_CLOSURES,
     "XSHG": [day for day in cn_holidays if day.year >= 2027],
     "XSES": [
         pd.Timestamp("2027-01-01"),  # New Year's Day
