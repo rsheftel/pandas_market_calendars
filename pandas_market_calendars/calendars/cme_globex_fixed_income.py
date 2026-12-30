@@ -31,6 +31,7 @@ from pandas_market_calendars.holidays.cme import (
     USThanksgivingBefore2014,
     USThanksgivingFriday,
 )
+from pandas_market_calendars.holidays.cme_globex import USColumbusDay2010To2012FridayBefore
 from pandas_market_calendars.holidays.us import (
     Christmas,
     ChristmasEveInOrAfter1993,
@@ -110,6 +111,7 @@ class CMEGlobexFixedIncomeCalendar(CMEGlobexBaseExchangeCalendar):
                         USMartinLutherKingJrAfter1998Before2016FridayBefore,
                         USPresidentsDayBefore2016FridayBefore,
                         GoodFriday2009,
+                        USColumbusDay2010To2012FridayBefore,
                         USMemorialDay2015AndPriorFridayBefore,
                         USLaborDayStarting1887Before2015FridayBefore,
                     ]

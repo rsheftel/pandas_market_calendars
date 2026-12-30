@@ -12,6 +12,14 @@ from pandas_market_calendars.calendars.cme_globex_fixed_income import (
 TZ = "America/Chicago"
 
 
+def test_rates_fridays_before_columbus_day() -> None:
+    schedule = CMEGlobexFixedIncomeCalendar().schedule("2009-10-01", "2013-10-15", tz=TZ)
+    for date in ("2010-10-08", "2011-10-07", "2012-10-05"):
+        assert schedule.at[pd.Timestamp(date), "market_close"] == pd.Timestamp(f"{date} 15:15", tz=TZ)
+    for date in ("2009-10-09", "2013-10-11"):
+        assert schedule.at[pd.Timestamp(date), "market_close"] == pd.Timestamp(f"{date} 16:00", tz=TZ)
+
+
 def test_regular_market_times():
     under_test = CMEGlobexFixedIncomeCalendar()
 
