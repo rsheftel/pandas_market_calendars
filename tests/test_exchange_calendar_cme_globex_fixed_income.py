@@ -605,3 +605,19 @@ def test_good_friday_trades_only_on_a_jobs_report_day():
         assert schedule.at[pd.Timestamp(session), "market_close"] == expected_close, session
     for closed in ("2024-03-29", "2025-04-18", "2027-03-26"):
         assert pd.Timestamp(closed) not in schedule.index, closed
+
+
+def test_bush_mourning_closes_globex_rates_until_the_next_trade_date() -> None:
+    schedule = CMEGlobexFixedIncomeCalendar().schedule("2018-12-04", "2018-12-06", tz=TZ)
+
+    assert pd.Timestamp("2018-12-05") not in schedule.index
+    assert schedule.at[pd.Timestamp("2018-12-04"), "market_close"] == pd.Timestamp("2018-12-04 16:00", tz=TZ)
+    assert schedule.at[pd.Timestamp("2018-12-06"), "market_open"] == pd.Timestamp("2018-12-05 17:00", tz=TZ)
+
+
+def test_carter_mourning_globex_rates_close_after_noon_settlement() -> None:
+    schedule = CMEGlobexFixedIncomeCalendar().schedule("2025-01-09", "2025-01-10", tz=TZ)
+
+    assert schedule.at[pd.Timestamp("2025-01-09"), "market_open"] == pd.Timestamp("2025-01-08 17:00", tz=TZ)
+    assert schedule.at[pd.Timestamp("2025-01-09"), "market_close"] == pd.Timestamp("2025-01-09 12:15", tz=TZ)
+    assert schedule.at[pd.Timestamp("2025-01-10"), "market_open"] == pd.Timestamp("2025-01-09 17:00", tz=TZ)

@@ -73,10 +73,18 @@ class CMEGlobexFixedIncomeCalendar(CMEGlobexBaseExchangeCalendar):
         )
 
     @property
+    def adhoc_holidays(self) -> list[Any]:
+        # Globex rates reopened at 17:00 for the December 6 trade date.
+        # https://www.cmegroup.com/notices/ser/2018/12/SER-8289.pdf
+        return ["2018-12-05"]
+
+    @property
     def special_closes_adhoc(self) -> list[Any]:
         return [
             (time(15, 15), ["2010-07-02", "2011-07-01"]),
-            (time(12, 15), ["2010-12-31"]),
+            # On January 9, Globex trading continued for 15 minutes after the noon settlement.
+            # https://www.cmegroup.com/content/dam/cmegroup/notices/ser/2025/01/ser-9499r.pdf
+            (time(12, 15), ["2010-12-31", "2025-01-09"]),
         ]
 
     @property
