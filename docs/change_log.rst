@@ -3,6 +3,7 @@ Change Log
 
 5.7.4 (12/25/2026)
 ~~~~~~~~~~~~~~~~~~
+- Closed XPHS on eight days without trading: 2020-01-13 (Taal Volcano ash), 2020-03-17 and 2020-03-18 (start of the COVID-19 quarantine), 2020-11-12, 2022-09-26 and 2024-07-24 (typhoons), 2022-12-26 (additional special day) and 2026-11-02 (All Souls' Day), and fixed the Riga and Vilnius holiday checks in the Nasdaq Baltic tests that pandas 3 skipped (PR #655)
 - Fixed the JPX lunch break before November 21, 2011, which used today's 11:30 to 12:30 break for every year: the morning session now ends at 11:00, and the afternoon session follows the JPX trading hours history back to September 11, 1950, such as 13:00 to 15:00 in 1990 (PR #653)
 - Closed CFE at 15:00 instead of 15:15 Chicago time on regular days from December 6, 2021, when Cboe moved the end of regular trading hours for VX futures (PR #652)
 - Restored the 14:00 early close of SIFMA_US on Thursday, April 2, 2015, the day before Good Friday, which PR #548 had made a regular session (PR #651)
