@@ -636,3 +636,17 @@ def test_good_friday_trades_only_on_a_jobs_report_day():
         assert schedule.at[pd.Timestamp(session), "market_close"] == expected_close, session
     for closed in ("2024-03-29", "2025-04-18", "2027-03-26"):
         assert pd.Timestamp(closed) not in schedule.index, closed
+
+
+@pytest.mark.parametrize("date", ["2018-12-05", "2025-01-09"])
+def test_us_equity_national_days_of_mourning(date: str) -> None:
+    cal = CMEGlobexEquitiesExchangeCalendar()
+    day = pd.Timestamp(date)
+    previous = day - Day()
+    schedule = cal.schedule(previous, day + Day(), tz=TZ)
+
+    assert schedule.at[previous, "market_close"] == pd.Timestamp(f"{previous.date()} 16:00", tz=TZ)
+    assert schedule.at[day, "market_open"] == pd.Timestamp(f"{previous.date()} 17:00", tz=TZ)
+    assert schedule.at[day, "market_close"] == pd.Timestamp(f"{date} 08:30", tz=TZ)
+    assert schedule.at[day + Day(), "market_open"] == pd.Timestamp(f"{date} 17:00", tz=TZ)
+    assert cal.early_closes(schedule).index.tolist() == [day]

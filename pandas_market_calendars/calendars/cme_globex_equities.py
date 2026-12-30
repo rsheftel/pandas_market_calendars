@@ -39,6 +39,12 @@ from .cme_globex_base import CMEGlobexBaseExchangeCalendar
 
 
 class CMEGlobexEquitiesExchangeCalendar(CMEGlobexBaseExchangeCalendar):
+    """CME Globex U.S. equity index hours.
+
+    International equity indexes kept regular hours on the 2018 and 2025
+    National Days of Mourning and do not follow this schedule on those dates.
+    """
+
     aliases = ["CME Globex Equity"]
 
     regular_market_times = {
@@ -70,6 +76,13 @@ class CMEGlobexEquitiesExchangeCalendar(CMEGlobexBaseExchangeCalendar):
                 Christmas,
             ]
         )
+
+    @property
+    def special_closes_adhoc(self) -> list[Any]:
+        # U.S. equity index futures traded overnight on both National Days of Mourning.
+        # https://www.cmegroup.com/notices/ser/2018/12/SER-8289.pdf
+        # https://www.cmegroup.com/content/dam/cmegroup/notices/ser/2025/01/ser-9499r.pdf
+        return [(time(8, 30), ["2018-12-05", "2025-01-09"])]
 
     @property
     def special_closes(self) -> list[Any]:
