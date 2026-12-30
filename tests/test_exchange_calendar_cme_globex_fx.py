@@ -196,3 +196,21 @@ def test_early_closes_change_in_2024():
 
     for session, expected_close in expected_closes.items():
         assert schedule.at[pd.Timestamp(session), "market_close"] == expected_close, session
+
+
+@pytest.mark.parametrize("date", ["2010-04-02", "2012-04-06", "2015-04-03"])
+def test_historical_good_friday_fx_sessions(date: str) -> None:
+    cal = CMEGlobexFXExchangeCalendar()
+    day = pd.Timestamp(date)
+    previous = day - Day()
+    schedule = cal.schedule(previous, day, tz=TZ)
+
+    assert schedule.at[day, "market_open"] == pd.Timestamp(f"{previous.date()} 17:00", tz=TZ)
+    assert schedule.at[day, "market_close"] == pd.Timestamp(f"{date} 10:15", tz=TZ)
+    assert cal.early_closes(schedule).index.tolist() == [day]
+
+
+def test_other_historical_good_fridays_stay_closed() -> None:
+    schedule = CMEGlobexFXExchangeCalendar().schedule("2009-01-01", "2016-12-31", tz=TZ)
+    for date in ("2009-04-10", "2011-04-22", "2013-03-29", "2014-04-18", "2016-03-25"):
+        assert pd.Timestamp(date) not in schedule.index

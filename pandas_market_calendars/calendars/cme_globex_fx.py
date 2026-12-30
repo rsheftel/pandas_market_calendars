@@ -7,11 +7,14 @@ from pandas_market_calendars.calendars.cme_globex_base import (
     CMEGlobexBaseExchangeCalendar,
 )
 from pandas_market_calendars.holidays.cme import (
+    GoodFriday2010,
+    GoodFriday2012,
+    GoodFriday2015,
     GoodFriday2021,
     GoodFriday2022,
     GoodFridayAfter2022JobsReport,
     GoodFridayAfter2022NoJobsReport,
-    GoodFridayBefore2021,
+    GoodFridayBefore2021NotEarlyClose,
     USIndependenceDayBefore2022,
     USLaborDayStarting1887Before2022,
     USMartinLutherKingJrAfter1998Before2022,
@@ -64,7 +67,7 @@ class CMEGlobexFXExchangeCalendar(CMEGlobexBaseExchangeCalendar):
         return AbstractHolidayCalendar(
             rules=[
                 USNewYearsDay,
-                GoodFridayBefore2021,
+                GoodFridayBefore2021NotEarlyClose,
                 GoodFriday2022,
                 GoodFridayAfter2022NoJobsReport,
                 Christmas,
@@ -84,6 +87,13 @@ class CMEGlobexFXExchangeCalendar(CMEGlobexBaseExchangeCalendar):
                 _1015,
                 AbstractHolidayCalendar(
                     rules=[
+                        # Globex FX traded until 10:15 Chicago time on these Good Fridays.
+                        # https://www.cmegroup.com/tools-information/lookups/advisories/market-data/Q2010-49.html
+                        # https://www.cmegroup.com/tools-information/lookups/advisories/market-regulation/SER-6152.html
+                        # https://www.cmegroup.com/tools-information/lookups/advisories/ser/SER-7282.html
+                        GoodFriday2010,
+                        GoodFriday2012,
+                        GoodFriday2015,
                         GoodFriday2021,
                         GoodFridayAfter2022JobsReport,
                     ]
