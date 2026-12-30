@@ -95,7 +95,10 @@ def test_regular_hours_2010_transitions():
     # 9:15 AM IST open, first day.
     assert schedule.loc["2010-10-18", "market_open"] == pd.Timestamp("2010-10-18 03:45", tz="UTC")
 
-    for market_close in schedule["market_close"]:
+    # All regular closes are 3:30 PM IST (10:00 UTC); 2010-02-06 is a
+    # special Saturday session with its own close.
+    regular = schedule.drop(pd.Timestamp("2010-02-06"))
+    for market_close in regular["market_close"]:
         assert market_close.time() == pd.Timestamp("10:00").time()
 
 
@@ -190,22 +193,132 @@ def test_special_session_dates_consistent():
     open_dates = {date for _, dates in nse_calendar.special_opens_adhoc for date in dates}
     close_dates = {date for _, dates in nse_calendar.special_closes_adhoc for date in dates}
 
-    # Close-only dates keep the regular open: the 2021-02-24 outage day and
-    # the 1996-1999 observed extended/early closes.
+    # Close-only dates open at the regular era time: the 2021-02-24 outage
+    # day, three weekend sessions, and the 1996-1999 observed extended/early
+    # closes. The 2024 weekend sessions also open at the regular time.
     close_only = close_dates - open_dates
-    assert "2021-02-24" in close_only
-    assert all(date < "1999-07" for date in close_only - {"2021-02-24"})
+    assert {"1997-04-12", "1999-02-27", "1999-04-17"} <= close_only
+    assert {date for date in close_only if date >= "1999-07"} == {"2021-02-24", "2024-03-02", "2024-05-18"}
     assert open_dates < close_dates
 
     holiday_dates = {holiday.strftime("%Y-%m-%d") for holiday in NSEClosedDay}
     assert not close_dates & holiday_dates
 
+    # Weekend special dates must be listed as adhoc sessions.
+    nse_sessions = set(nse_calendar.adhoc_sessions)
+    weekend_specials = {date for date in close_dates if pd.Timestamp(date).day_of_week >= 5}
+    assert weekend_specials <= nse_sessions
+    assert all(pd.Timestamp(date).day_of_week >= 5 for date in nse_sessions)
 
-def test_muhurat_weekend_sessions_are_not_supported():
-    # Weekend Muhurat sessions (e.g. Sunday 2023-11-12) are a known limitation.
+
+def test_muhurat_weekend_sessions():
+    _assert_ist_windows(
+        {
+            "1996-11-10": ("18:04", "19:58"),
+            "1999-11-07": ("19:02", "20:27"),
+            "2003-10-25": ("18:10", "19:25"),
+            "2006-10-21": ("18:15", "19:30"),
+            "2009-10-17": ("18:15", "19:15"),
+            "2013-11-03": ("18:15", "19:30"),
+            "2016-10-30": ("18:30", "19:30"),
+            "2019-10-27": ("18:15", "19:15"),
+            "2020-11-14": ("18:15", "19:15"),
+            "2023-11-12": ("18:15", "19:15"),
+            # https://nsearchives.nseindia.com/content/circulars/CMTR76941.pdf
+            "2026-11-08": ("14:20", "15:30"),
+        }
+    )
+
+
+def test_weekend_sessions_1996_2004():
+    _assert_ist_windows(
+        {
+            "1997-03-01": ("10:00", "15:30"),
+            "1997-04-12": ("10:00", "14:00"),
+            "1998-10-31": ("11:37", "13:32"),
+            "1998-11-21": ("10:35", "12:38"),
+            "1998-11-28": ("09:55", "15:45"),
+            "1999-02-27": ("09:55", "16:16"),
+            "1999-04-17": ("09:55", "15:46"),
+            "2003-03-22": ("11:00", "13:00"),
+            "2003-11-15": ("11:00", "13:00"),
+        }
+    )
+
+
+def test_weekend_sessions_2005_2014():
+    _assert_ist_windows(
+        {
+            "2005-06-04": ("10:30", "13:30"),
+            "2005-11-26": ("10:30", "13:30"),
+            "2006-04-29": ("10:30", "13:30"),
+            "2006-06-25": ("10:30", "11:30"),
+            "2010-02-06": ("11:00", "12:30"),
+            "2012-01-07": ("11:15", "12:45"),
+            "2012-03-03": ("11:15", "12:45"),
+            "2012-04-28": ("11:15", "12:45"),
+            "2012-09-08": ("11:15", "12:45"),
+            "2013-05-11": ("11:15", "12:45"),
+        }
+    )
+
+
+def test_weekend_sessions_2014_2026():
+    _assert_ist_windows(
+        {
+            "2014-03-22": ("11:15", "12:45"),
+            "2015-02-28": ("09:15", "15:30"),
+            "2020-02-01": ("09:15", "15:30"),
+            "2024-01-20": ("09:15", "15:30"),
+            "2024-03-02": ("09:15", "12:30"),
+            "2024-05-18": ("09:15", "12:30"),
+            "2025-02-01": ("09:15", "15:30"),
+            "2026-02-01": ("09:15", "15:30"),
+        }
+    )
+
+
+def test_weekend_sessions_with_nse_bhavcopy():
+    # Each day has an NSE bhavcopy whose closes are the PREVCLOSE of the next session, e.g.
+    # https://nsearchives.nseindia.com/content/historical/EQUITIES/1999/OCT/cm23OCT1999bhav.csv.zip
+    days = NSEExchangeCalendar().valid_days("1996-01-01", "2027-12-31")
+    weekend = days[days.day_of_week >= 5]
+    assert len(weekend) == 42
+    assert pd.Timestamp("1999-03-20", tz="UTC") in weekend
+    assert pd.Timestamp("1999-10-23", tz="UTC") in weekend
+
+    # No bhavcopy, and the PREVCLOSE of Monday 2003-02-03 is the close of Friday 2003-01-31.
+    assert pd.Timestamp("2003-02-01", tz="UTC") not in weekend
+
+
+def test_ordinary_weekends_remain_closed():
     nse_calendar = NSEExchangeCalendar()
 
-    assert nse_calendar.schedule("2023-11-11", "2023-11-12").empty
+    days = nse_calendar.valid_days("2023-11-01", "2023-11-30")
+    assert pd.Timestamp("2023-11-12", tz="UTC") in days  # Sunday Muhurat
+    assert pd.Timestamp("2023-11-04", tz="UTC") not in days
+    assert pd.Timestamp("2023-11-05", tz="UTC") not in days
+    assert pd.Timestamp("2023-11-11", tz="UTC") not in days
+
+
+def test_weekend_sessions_in_two_parts():
+    nse_calendar = NSEExchangeCalendar()
+
+    # The 2024 sessions switched to the disaster recovery site, see
+    # https://nsearchives.nseindia.com/content/circulars/MSD60677.pdf
+    # https://nsearchives.nseindia.com/content/circulars/MSD61893.pdf
+    breaks = {
+        "2004-04-17": ("11:00", "12:04", "12:34", "14:00"),
+        "2004-10-09": ("11:00", "11:25", "12:05", "14:40"),
+        "2024-03-02": ("09:15", "10:00", "11:30", "12:30"),
+        "2024-05-18": ("09:15", "10:00", "11:30", "12:30"),
+    }
+    for date, times in breaks.items():
+        schedule = nse_calendar.schedule(date, date, interruptions=True)
+        columns = ["market_open", "interruption_start_1", "interruption_end_1", "market_close"]
+        assert schedule.loc[date, columns].tolist() == [
+            pd.Timestamp(f"{date} {time}", tz="Asia/Calcutta") for time in times
+        ]
 
 
 def test_2021_outage_interruption():
