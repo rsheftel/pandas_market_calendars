@@ -596,7 +596,19 @@ def _standardize_times(
         except ValueError as e:
             raise ValueError(f"Invalid Time ({start = }) given to date_range()") from e
 
-        if start < schedule.index[0].tz_localize(tz):
+        index_start = (
+            schedule.index[0].tz_localize(tz) if schedule.index[0].tz is None else schedule.index[0].tz_convert(tz)
+        )
+        first_row_times = schedule.iloc[:1].select_dtypes(include=["datetime" if tz is None else "datetimetz"])
+        earliest_time = first_row_times.iloc[0].min() if not first_row_times.empty else pd.NaT
+        if pd.notna(earliest_time):
+            if tz is not None:
+                earliest_time = earliest_time.tz_convert(tz)
+            schedule_start = min(index_start, earliest_time)
+        else:
+            schedule_start = index_start
+
+        if start < schedule_start:
             warnings.warn(
                 f"Insufficient Schedule. Requested Start-Time: {start.normalize().tz_localize(None)}. "
                 f"Schedule starts at: {schedule.index[0].normalize().tz_localize(None)}",
