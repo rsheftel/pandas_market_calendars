@@ -225,5 +225,6 @@ class BMFExchangeCalendar(MarketCalendar):
     @property
     def special_closes_adhoc(self) -> list[Any]:
         # Brazil has no daylight saving time since 2019, so B3 closes an hour later when New York is on standard time.
-        days = bdate_range("2019-11-04", "2100-12-31", tz="America/New_York")
+        # On pandas 2, a zone name selects pytz, whose New York transitions stop in 2037.
+        days = bdate_range("2019-11-04", "2100-12-31", tz=ZoneInfo("America/New_York"))
         return [(time(18), [day.tz_localize(None) for day in days if not day.dst()])]

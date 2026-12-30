@@ -97,3 +97,14 @@ def test_close_follows_new_york_daylight_saving_time():
 
     # a later close is not an early close
     assert BMFExchangeCalendar().early_closes(schedule).empty
+
+
+def test_close_follows_new_york_dst_after_2037() -> None:
+    calendar = BMFExchangeCalendar()
+    schedule = calendar.schedule("2038-03-12", "2038-11-08", tz=calendar.tz)
+    closes = schedule["market_close"].dt.strftime("%H:%M")
+
+    assert closes.loc["2038-03-12"] == "18:00"
+    assert closes.loc["2038-03-15"] == "17:00"
+    assert closes.loc["2038-11-05"] == "17:00"
+    assert closes.loc["2038-11-08"] == "18:00"
