@@ -54,6 +54,18 @@ MIRROR_ADHOC_HOLIDAYS = {
         pd.Timestamp("1996-03-20"),  # Vernal Equinox Day
         pd.Timestamp("1996-09-23"),  # Autumnal Equinox Day
     ],
+    # Closures of the Philippine Stock Exchange that exchange_calendars does not have. The number is the exchange's memo:
+    # https://documents.pse.com.ph/CircularOPSPDF/CN-2026-0052.pdf
+    "XPHS": [
+        pd.Timestamp("2020-01-13"),  # ash from Taal Volcano, CN-2020-0002
+        pd.Timestamp("2020-03-17"),  # start of the COVID-19 quarantine, CN-2020-0021
+        pd.Timestamp("2020-03-18"),  # trading resumed on March 19, CN-2020-0025
+        pd.Timestamp("2020-11-12"),  # Typhoon Ulysses, CN-2020-0096
+        pd.Timestamp("2022-09-26"),  # Typhoon Karding, CN-2022-0035
+        pd.Timestamp("2022-12-26"),  # additional special day, CN-2022-0050
+        pd.Timestamp("2024-07-24"),  # Typhoon Carina, CN-2024-0038
+        pd.Timestamp("2026-11-02"),  # All Souls' Day, CN-2026-0052
+    ],
     # Riga and Vilnius also close on other weekdays, mostly to make a long weekend. exchange_calendars has a few of
     # them for Riga, the rest since 2006 come from the exchange's list of trading holidays:
     # https://nasdaqbaltic.com/statistics/en/calendar?filter=1&category=3&from=2006-01-01&to=2026-12-31
