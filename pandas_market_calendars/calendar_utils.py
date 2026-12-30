@@ -161,12 +161,15 @@ def merge_schedules(schedules: list[pd.DataFrame], how: Literal["outer", "inner"
     :param how: outer or inner
     :return: schedule DataFrame
     """
+    if how not in ("inner", "outer"):
+        raise ValueError('how argument must be "inner" or "outer"')
+
     all_cols = [x.columns for x in schedules]
     all_cols = list(itertools.chain(*all_cols))
     if ("break_start" in all_cols) or ("break_end" in all_cols):
         warnings.warn("Merge schedules will drop the break_start and break_end from result.")
 
-    result = schedules[0]
+    result = schedules[0][["market_open", "market_close"]]
     for schedule in schedules[1:]:
         result = result.merge(schedule, how=how, right_index=True, left_index=True)
         if how == "outer":
@@ -176,8 +179,6 @@ def merge_schedules(schedules: list[pd.DataFrame], how: Literal["outer", "inner"
             result["market_open"] = result[["market_open_x", "market_open_y"]].max(axis=1)
             result["market_close"] = result[["market_close_x", "market_close_y"]].min(axis=1)
             result = result[result["market_open"] < result["market_close"]]
-        else:
-            raise ValueError('how argument must be "inner" or "outer"')
         result = result[["market_open", "market_close"]]
     return result
 
