@@ -229,6 +229,7 @@ Christmas = Holiday(
 # Lunar New Year when they fall on a weekday (morning session ends at 12:00
 # since 2011-03-07).
 # Until 2011-03-04 the morning session ended at 12:30.
+# https://www.hkex.com.hk/News/News-Release/2007/0710312news
 # https://www.hkex.com.hk/News/News-Release/2009/0912232news
 # https://www.hkex.com.hk/News/News-Release/2011/1101243news
 ChristmasEveBefore2011 = Holiday(
@@ -236,7 +237,7 @@ ChristmasEveBefore2011 = Holiday(
     month=12,
     day=24,
     days_of_week=(0, 1, 2, 3, 4),
-    start_date=Timestamp("2009-12-01"),
+    start_date=Timestamp("2001-01-01"),
     end_date=Timestamp("2011-03-06"),
 )
 
@@ -245,7 +246,7 @@ NewYearsEveBefore2011 = Holiday(
     month=12,
     day=31,
     days_of_week=(0, 1, 2, 3, 4),
-    start_date=Timestamp("2009-12-01"),
+    start_date=Timestamp("2001-01-01"),
     end_date=Timestamp("2011-03-06"),
 )
 
