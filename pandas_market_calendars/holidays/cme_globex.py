@@ -304,3 +304,14 @@ ChristmasEveFrom2015 = Holiday(
     start_date=Timestamp("2015-01-01"),
     days_of_week=(MONDAY, TUESDAY, WEDNESDAY, THURSDAY),
 )
+
+# Globex FX and rates closed at 15:15 on the Friday before Columbus Day.
+# https://www.dormantrading.com/uploaded/docs/directory/2011-columbus-day.pdf
+USColumbusDay2010To2012FridayBefore = Holiday(
+    "Friday before Columbus Day",
+    month=10,
+    day=1,
+    start_date=Timestamp("2010-01-01"),
+    end_date=Timestamp("2012-12-31"),
+    offset=[DateOffset(weekday=MO(2)), Day(-3)],
+)

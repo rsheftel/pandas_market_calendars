@@ -10,6 +10,23 @@ from pandas_market_calendars.calendars.cme_globex_fx import CMEGlobexFXExchangeC
 TZ = "America/Chicago"
 
 
+def test_fx_fridays_before_holiday_weekends() -> None:
+    cal = CMEGlobexFXExchangeCalendar()
+    schedule = cal.schedule("2010-01-01", "2016-12-31", tz=TZ)
+    for date in (
+        "2010-01-15",  # Martin Luther King Jr. Day
+        "2011-07-01",  # Independence Day
+        "2012-10-05",  # Columbus Day
+        "2013-02-15",  # Presidents Day
+        "2014-08-29",  # Labor Day
+        "2015-05-22",  # Memorial Day
+    ):
+        assert schedule.at[pd.Timestamp(date), "market_close"] == pd.Timestamp(f"{date} 15:15", tz=TZ)
+    assert schedule.at[pd.Timestamp("2010-12-31"), "market_close"] == pd.Timestamp("2010-12-31 12:15", tz=TZ)
+    for date in ("2013-10-11", "2015-09-04", "2016-05-27"):
+        assert schedule.at[pd.Timestamp(date), "market_close"] == pd.Timestamp(f"{date} 16:00", tz=TZ)
+
+
 def test_time_zone():
     assert CMEGlobexFXExchangeCalendar().tz == ZoneInfo(TZ)
     assert CMEGlobexFXExchangeCalendar().name == "CMEGlobex_FX"

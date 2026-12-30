@@ -24,6 +24,7 @@ from pandas_market_calendars.holidays.cme_globex import (
     ChristmasEveThrough2023,
     FridayAfterThanksgivingFrom2024,
     FridayAfterThanksgivingThrough2023,
+    USColumbusDay2010To2012FridayBefore,
 )
 from pandas_market_calendars.holidays.us import (
     Christmas,
@@ -80,6 +81,7 @@ class CMEGlobexFXExchangeCalendar(CMEGlobexBaseExchangeCalendar):
         """
         # Source https://www.cmegroup.com/tools-information/holiday-calendar.html
         return [
+            (time(15, 15), AbstractHolidayCalendar(rules=[USColumbusDay2010To2012FridayBefore])),
             (
                 _1015,
                 AbstractHolidayCalendar(
@@ -118,5 +120,40 @@ class CMEGlobexFXExchangeCalendar(CMEGlobexBaseExchangeCalendar):
 
     @property
     def special_closes_adhoc(self) -> list[Any]:
-        # July 4th on a Friday, or observed on one
-        return [(_1200, ["2025-07-04", "2026-07-03"])]
+        # The Friday before a holiday did not always close early. Limit the
+        # 15:15 close to dates corroborated by trading in the final minute.
+        # https://www.dormantrading.com/uploaded/docs/directory/2014-memorial-day-GLOBEX-holiday-schedule.pdf
+        early_fridays = [
+            "2010-01-15",
+            "2010-02-12",
+            "2010-05-28",
+            "2010-07-02",
+            "2010-09-03",
+            "2011-01-14",
+            "2011-02-18",
+            "2011-05-27",
+            "2011-07-01",
+            "2011-09-02",
+            "2012-01-13",
+            "2012-02-17",
+            "2012-05-25",
+            "2012-08-31",
+            "2013-01-18",
+            "2013-02-15",
+            "2013-05-24",
+            "2013-08-30",
+            "2014-01-17",
+            "2014-02-14",
+            "2014-05-23",
+            "2014-08-29",
+            "2015-01-16",
+            "2015-02-13",
+            "2015-05-22",
+        ]
+        return [
+            (time(15, 15), early_fridays),
+            # https://www.cmegroup.com/rulebook/files/S_5525.pdf
+            (_1215, ["2010-12-31"]),
+            # July 4th on a Friday, or observed on one
+            (_1200, ["2025-07-04", "2026-07-03"]),
+        ]
