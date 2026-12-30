@@ -6,7 +6,8 @@ from pandas import DatetimeIndex
 
 from pandas_market_calendars.market_calendar import MarketCalendar
 
-# Weekdays without trading. From 2017-08-24 on, these are exactly the weekdays without a VN-Index value.
+
+# Weekdays without trading. Dates from 2017-08-24 through 2026-12-25 were checked against the VN-Index.
 HOSEClosedDays = [
     # 2015
     "2015-01-01",
@@ -158,6 +159,20 @@ HOSEClosedDays = [
     "2026-09-01",
     "2026-09-02",
     "2026-11-24",
+    # 2027
+    "2027-01-01",
+    "2027-02-04",
+    "2027-02-05",
+    "2027-02-08",
+    "2027-02-09",
+    "2027-02-10",
+    "2027-04-16",
+    "2027-04-30",
+    "2027-05-03",
+    "2027-07-27",
+    "2027-09-02",
+    "2027-09-03",
+    "2027-11-24",
 ]
 
 
@@ -171,8 +186,9 @@ class HOSEExchangeCalendar(MarketCalendar):
 
     Negotiated trades can be reported until 3:00 PM, which is not included.
 
-    The holidays start in 2015. The exchange announces them in December for the next year, 2026 is the last one here:
+    The holidays cover 2015 through 2027. The exchange announces the next year's holidays in December.
     https://web.archive.org/web/20261212162250/https://static2.vietstock.vn/vietstock/2025/12/9/4__20251209_thong_bao_ve_lich_nghi_2026_toan_thi_truong.pdf
+    https://www.hsx.vn/lich-giao-dich/hose--thong-bao-ve-viec-cong-bo-lich-nghi-giao-dich-trong-nam-2027/2520608
 
     Regularly-Observed Holidays:
     - New Year's Day
@@ -180,6 +196,7 @@ class HOSEExchangeCalendar(MarketCalendar):
     - Hung Kings' Commemoration Day
     - Reunification Day (April 30)
     - International Labor Day (May 1)
+    - War Invalids and Martyrs' Day (July 27, since 2027)
     - National Day (September 2, two days since 2021)
     - Vietnam Culture Day (November 24, since 2026)
 
