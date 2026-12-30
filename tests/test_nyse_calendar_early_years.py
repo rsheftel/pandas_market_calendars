@@ -2146,6 +2146,28 @@ def test_1952_date_range_htf_crossover():
     )
 
 
+def test_1952_date_range_htf_year_end():
+    # The first year end lies after the change to a five-day trading week.
+    expected = pd.DatetimeIndex(["1952-12-31"])
+    assert_index_equal(nyse.date_range_htf("1Y", "1952-01-01", "1952-12-31"), expected)
+    assert_index_equal(nyse.date_range_htf("1Y", "1952-01-01", periods=1), expected)
+    assert nyse.date_range_htf("1Y", "1952-09-29", "1952-09-30").empty
+
+
+def test_1952_date_range_htf_month_starts_from_end():
+    expected = pd.DatetimeIndex(["1952-03-01", "1952-06-02", "1952-09-02"])
+    assert_index_equal(nyse.date_range_htf("3M", end="1952-09-30", periods=3, closed="left"), expected)
+
+
+def test_1952_date_range_htf_fiscal_years():
+    # March 1 was a trading Saturday. March 3 must not become a second start for that fiscal year.
+    expected = pd.DatetimeIndex(["1952-03-01", "1954-03-01", "1956-03-01"])
+    actual = nyse.date_range_htf("2Y", "1952-03-01", periods=3, closed="left", month_anchor="MAR")
+    assert_index_equal(actual, expected)
+    actual = nyse.date_range_htf("1Y", "1952-03-02", "1953-03-31", closed="left", month_anchor="MAR")
+    assert_index_equal(actual, pd.DatetimeIndex(["1953-03-02"]))
+
+
 def test_1953():
     start = "1953-01-01"
     end = "1953-12-31"

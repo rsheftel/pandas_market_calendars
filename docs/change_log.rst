@@ -1,6 +1,10 @@
 Change Log
 ==========
 
+Unreleased
+~~~~~~~~~~
+- Fixed NYSE date_range_htf raising IndexError or repeating a fiscal year when a range spans the 1952 change to a five-day trading week.
+
 5.7.4 (12/25/2026)
 ~~~~~~~~~~~~~~~~~~
 - Closed XPHS on eight days without trading: 2020-01-13 (Taal Volcano ash), 2020-03-17 and 2020-03-18 (start of the COVID-19 quarantine), 2020-11-12, 2022-09-26 and 2024-07-24 (typhoons), 2022-12-26 (additional special day) and 2026-11-02 (All Souls' Day), and fixed the Riga and Vilnius holiday checks in the Nasdaq Baltic tests that pandas 3 skipped (PR #655)

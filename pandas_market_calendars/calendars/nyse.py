@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from datetime import time
+from datetime import datetime, time
 from itertools import chain
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
@@ -1400,6 +1400,11 @@ class NYSEExchangeCalendar(MarketCalendar):
         if start is not None and start > saturday_end:
             return u.date_range_htf(self.holidays(), **args)
 
+        # Generate one set of period boundaries. Either side of the change can
+        # be empty, and rolling a Saturday with both calendars can repeat a period.
+        if isinstance(frequency, str) and frequency.upper().endswith(("W", "M", "Q", "Y")):
+            return u.date_range_htf(_NYSEPeriodCalendar(self, saturday_end), **args)
+
         # ---- Start-Date to End-Date w/ pre-1952 ----
         if start is not None and end is not None:
             if end <= saturday_end:
@@ -1475,3 +1480,23 @@ class NYSEExchangeCalendar(MarketCalendar):
         mc = early.market_close.dt.tz_convert(self.tz)
         after_noon = (mc - mc.dt.normalize()).ge(self._tdelta(self._saturday_close))
         return early[~(mc.dt.day_of_week.eq(5) & after_noon)]
+
+
+class _NYSEPeriodCalendar(CustomBusinessDay):
+    """Roll weekly and longer anchors using the trading week in effect on each date."""
+
+    def __init__(self, nyse: NYSEExchangeCalendar, saturday_end: pd.Timestamp) -> None:
+        super().__init__()
+        self._nyse = nyse
+        self._saturday_end = saturday_end
+
+    def _calendar_on(self, dt: datetime) -> CustomBusinessDay:
+        if dt <= self._saturday_end:
+            return self._nyse.holidays_pre_1952()
+        return self._nyse.holidays()
+
+    def rollforward(self, dt: datetime) -> datetime:
+        return self._calendar_on(dt).rollforward(dt)
+
+    def rollback(self, dt: datetime) -> datetime:
+        return self._calendar_on(dt).rollback(dt)
