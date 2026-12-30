@@ -21,6 +21,23 @@ def test_sunday_opens():
     assert pd.Timestamp("2020-01-12 17:00:00", tz=TZ) == schedule.loc["2020-01-13", "market_open"]
 
 
+@pytest.mark.parametrize("monday", ["2009-01-05", "2009-01-12", "2009-01-26", "2009-02-02"])
+def test_early_2009_sunday_open(monday: str) -> None:
+    cal = CMEGlobexFXExchangeCalendar()
+    day = pd.Timestamp(monday)
+    schedule = cal.schedule(day, day + Day(), tz=TZ)
+
+    assert schedule.at[day, "market_open"] == pd.Timestamp(f"{(day - Day()).date()} 15:00", tz=TZ)
+    assert schedule.at[day + Day(), "market_open"] == pd.Timestamp(f"{monday} 17:00", tz=TZ)
+    assert cal.open_time_on(monday).hour == 15
+
+
+def test_february_2009_sunday_open_change() -> None:
+    cal = CMEGlobexFXExchangeCalendar()
+    schedule = cal.schedule("2009-02-09", "2009-02-09", tz=TZ)
+    assert schedule.iloc[0].market_open == pd.Timestamp("2009-02-08 17:00", tz=TZ)
+
+
 @pytest.mark.parametrize(
     "day_status",
     [

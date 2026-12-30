@@ -49,7 +49,22 @@ class CMEGlobexFXExchangeCalendar(CMEGlobexBaseExchangeCalendar):
     # class; however, its regular hours follow the same schedule (see
     # https://www.cmegroup.com/trading/fx/files/fx-product-guide-2021-us.pdf)
     regular_market_times = {
-        "market_open": ((None, time(17), -1),),  # offset by -1 day
+        # Before February 8, 2009, ordinary Sundays opened at 15:00 Chicago.
+        # Only the four verified Monday trade dates are included here. The
+        # January 18 holiday weekend and earlier years need separate evidence.
+        # https://www.cmegroup.com/trading/fx/files/FX197_2009_FX_Product_Guide_x_Calendar.pdf#page=9
+        # https://www.cmegroup.com/tools-information/lookups/advisories/market-data/Q2009-025.html
+        "market_open": (
+            (None, time(17), -1),
+            ("2009-01-05", time(15), -1),
+            ("2009-01-06", time(17), -1),
+            ("2009-01-12", time(15), -1),
+            ("2009-01-13", time(17), -1),
+            ("2009-01-26", time(15), -1),
+            ("2009-01-27", time(17), -1),
+            ("2009-02-02", time(15), -1),
+            ("2009-02-03", time(17), -1),
+        ),
         "market_close": ((None, time(16, 00)),),
     }
 
