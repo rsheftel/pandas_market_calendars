@@ -1,4 +1,5 @@
 import pandas as pd
+import pytest
 from pandas.testing import assert_frame_equal, assert_index_equal
 
 from pandas_market_calendars import calendar_registry
@@ -36,6 +37,16 @@ def test_schedule_from_days_preserves_resolution_and_timezone_controls() -> None
     days = pd.DatetimeIndex(["2024-07-03 12:34:56", "2024-07-05 15:45:12"]).as_unit("us")
     result = calendar.schedule_from_days(days)
     assert_frame_equal(result, expected, check_dtype=False, check_index_type=False)
+
+
+@pytest.mark.parametrize("date, timezone", [("2024-04-26", "Africa/Cairo"), ("2021-10-29", "Asia/Amman")])
+def test_schedule_from_days_ignores_midnight_transitions(date: str, timezone: str) -> None:
+    calendar = calendar_registry.get_calendar("NYSE")
+    days = pd.DatetimeIndex([f"{date} 01:30"], tz=timezone)
+
+    result = calendar.schedule_from_days(days)
+
+    assert_frame_equal(result, calendar.schedule(date, date), check_dtype=False, check_index_type=False)
 
 
 def test_schedule_from_days_without_trading_days() -> None:
