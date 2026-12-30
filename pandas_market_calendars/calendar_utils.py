@@ -197,7 +197,11 @@ def all_single_observance_rules(calendar: "AbstractHolidayCalendar") -> list[pd.
 
 def convert_freq(index: pd.DatetimeIndex, frequency: str) -> "pd.Index[Any]":
     """
-    Converts a DateTimeIndex to a new lower frequency
+    Convert a DatetimeIndex to a regular grid at the requested frequency.
+
+    This uses pandas ``asfreq`` and can increase or decrease the frequency.
+    It can insert timestamps outside market sessions. Use :func:`date_range`
+    with a market schedule to generate session-aware timestamps.
 
     :param index: DateTimeIndex
     :param frequency: frequency string
