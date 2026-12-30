@@ -2,6 +2,7 @@ import datetime
 from zoneinfo import ZoneInfo
 
 import pandas as pd
+import pytest
 
 from pandas_market_calendars.calendars.sse import SSEExchangeCalendar
 from pandas_market_calendars.holidays.cn import all_holidays
@@ -69,6 +70,18 @@ def test_2028_uses_fallback_holidays() -> None:
     assert pd.Timestamp("2028-01-24", tz="UTC") in trading_days
     assert pd.Timestamp("2028-01-26", tz="UTC") not in trading_days
     assert pd.Timestamp("2028-02-03", tz="UTC") in trading_days
+
+
+# Qingming spans Sydney's DST change in 2031. The lookup tables end in 2099.
+@pytest.mark.parametrize(("year", "tz"), [(2031, "Australia/Sydney"), (2099, "Asia/Shanghai")])
+def test_regular_holidays_preserve_timezone(year: int, tz: str) -> None:
+    calendar = SSEExchangeCalendar()
+    start, end = pd.Timestamp(year, 1, 1), pd.Timestamp(year, 12, 31)
+    expected = calendar.regular_holidays.holidays(start, end).tz_localize(tz)
+
+    holidays = calendar.regular_holidays.holidays(start.tz_localize(tz), end.tz_localize(tz))
+
+    pd.testing.assert_index_equal(holidays, expected)
 
 
 def test_sse_closes_at_lunch():
