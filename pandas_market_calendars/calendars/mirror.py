@@ -61,6 +61,8 @@ MIRROR_ADHOC_HOLIDAYS = {
         pd.Timestamp("2020-03-17"),  # start of the COVID-19 quarantine, CN-2020-0021
         pd.Timestamp("2020-03-18"),  # trading resumed on March 19, CN-2020-0025
         pd.Timestamp("2020-11-12"),  # Typhoon Ulysses, CN-2020-0096
+        pd.Timestamp("2022-01-04"),  # technical problems, CN-2022-0002
+        pd.Timestamp("2022-02-25"),  # People Power Revolution Anniversary, CN-2022-0006
         pd.Timestamp("2022-09-26"),  # Typhoon Karding, CN-2022-0035
         pd.Timestamp("2022-12-26"),  # additional special day, CN-2022-0050
         pd.Timestamp("2024-07-24"),  # Typhoon Carina, CN-2024-0038
@@ -130,7 +132,12 @@ MIRROR_ADHOC_HOLIDAYS = {
 }
 
 # exchange_calendars has no Saturday sessions for XTAI. TWSE traded on make-up Saturdays until the end of 2018.
-MIRROR_ADHOC_SESSIONS = {"XTAI": SATURDAY_SESSIONS}
+# exchange_calendars closes XPHS on every December 24 and 31, but in 2021 the exchange traded half a day on both:
+# https://documents.pse.com.ph/CircularOPSPDF/CN-2021-0063.pdf
+MIRROR_ADHOC_SESSIONS = {
+    "XPHS": [pd.Timestamp("2021-12-24"), pd.Timestamp("2021-12-31")],
+    "XTAI": SATURDAY_SESSIONS,
+}
 
 # Constitution Day is a Korean public holiday again from 2026, and exchange_calendars does not have it yet. When July 17
 # is a Saturday or Sunday, the first day after it that is not a holiday is a substitute holiday. No other Korean public
@@ -152,7 +159,11 @@ MIRROR_HOLIDAY_RULES = {
 # exchange_calendars has these days up to 2025:
 # https://view.asiae.co.kr/en/article/2026110510203377880
 MIRROR_SPECIAL_OPENS_ADHOC = {"XKRX": [(time(10), ["2026-11-19"])]}
-MIRROR_SPECIAL_CLOSES_ADHOC = {"XKRX": [(time(16, 30), ["2026-11-19"])]}
+# The half days of XPHS are the sessions added above.
+MIRROR_SPECIAL_CLOSES_ADHOC = {
+    "XKRX": [(time(16, 30), ["2026-11-19"])],
+    "XPHS": [(time(12, 10), ["2021-12-24", "2021-12-31"])],
+}
 
 
 # XTAE (Tel Aviv Stock Exchange) changed from Sun-Thu to Mon-Fri on Jan 5, 2026
