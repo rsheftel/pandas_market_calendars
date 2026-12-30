@@ -77,6 +77,41 @@ def test_bse_closed_on_diwali_laxmi_pujan():
         assert len(bse_calendar.schedule(date, date)) == 1
 
 
+def test_weekend_sessions():
+    # Each day has a BSE bhavcopy whose closes are the PREVCLOSE of the next session, e.g.
+    # https://www.bseindia.com/download/BhavCopy/Equity/EQ010220_CSV.ZIP
+    expected = {
+        "2006-04-29": ("10:30", "13:30"),
+        "2006-06-25": ("10:30", "11:30"),
+        "2010-02-06": ("11:00", "12:30"),
+        "2012-01-07": ("11:15", "12:45"),
+        "2012-03-03": ("11:15", "12:45"),
+        "2012-04-28": ("11:15", "12:45"),
+        "2012-09-08": ("11:15", "12:45"),
+        "2013-05-11": ("11:15", "12:45"),
+        "2014-03-22": ("11:15", "12:45"),
+        "2015-02-28": ("09:15", "15:30"),
+        "2020-02-01": ("09:15", "15:30"),
+        "2024-01-20": ("09:15", "15:30"),
+        "2024-03-02": ("09:15", "12:30"),
+        "2024-05-18": ("09:15", "12:30"),
+        "2025-02-01": ("09:15", "15:30"),
+        "2026-02-01": ("09:15", "15:30"),
+    }
+    schedule = BSEExchangeCalendar().schedule("1997-01-01", "2027-12-31", tz="Asia/Calcutta", interruptions=True)
+    weekend = schedule[schedule.index.day_of_week >= 5]
+    times = weekend[["market_open", "market_close"]].apply(lambda column: column.dt.strftime("%H:%M"))
+    assert (
+        dict(zip(weekend.index.strftime("%Y-%m-%d"), times.itertuples(index=False, name=None), strict=True)) == expected
+    )
+
+    # Trading moved to the disaster recovery site between two parts of the session
+    breaks = schedule.dropna(subset="interruption_start_1")
+    assert breaks.index.strftime("%Y-%m-%d").tolist() == ["2024-03-02", "2024-05-18"]
+    assert set(breaks["interruption_start_1"].dt.strftime("%H:%M")) == {"10:00"}
+    assert set(breaks["interruption_end_1"].dt.strftime("%H:%M")) == {"11:30"}
+
+
 def test_bse_and_nse_aliases_are_separate_calendars():
     assert get_calendar("BSE").name == "BSE"
     assert get_calendar("XBOM").name == "BSE"
