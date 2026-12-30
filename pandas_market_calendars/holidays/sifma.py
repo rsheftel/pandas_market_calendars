@@ -157,7 +157,7 @@ DayBeforeGoodFridayNoEarlyCloseAdhoc = [
 ]
 
 ############################################################
-# Unscheduled closes recommended by the Bond Market Association (BMA) or SIFMA
+# Additional closes recommended by the Bond Market Association (BMA) or SIFMA
 ############################################################
 USUnscheduledFullCloseAdhoc = [
     # September 11 attacks
@@ -182,6 +182,11 @@ USUnscheduled12pmEarlyCloseAdhoc = [
 ]
 
 USUnscheduled2pmEarlyCloseAdhoc = [
+    # Extra Friday early closes after Thursday holidays (SIFMA Holiday Recommendations, pp. 2, 3 and 10).
+    # https://www.sifma.org/wp-content/uploads/2017/08/Misc-US-Historical-Holiday-Market-Recommendations-SIFMA.pdf
+    Timestamp("1996-07-05"),  # Independence Day
+    Timestamp("1997-12-26"),  # Christmas
+    Timestamp("2004-01-02"),  # New Year's Day
     # Shortened sessions after the September 11 attacks. The BMA made no early close recommendation
     # from 2001-09-20 onward.
     # https://web.archive.org/web/20010918224250/http://www.bondmarkets.com:80/pr/2001/september13.shtml
