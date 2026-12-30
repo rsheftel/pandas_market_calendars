@@ -1,6 +1,6 @@
 from dateutil.relativedelta import MO
 from pandas import DateOffset, Timestamp
-from pandas.tseries.holiday import Holiday, sunday_to_monday
+from pandas.tseries.holiday import Holiday, next_monday, previous_friday, sunday_to_monday
 
 from pandas_market_calendars.holidays.jpx_equinox import (
     autumnal_citizen_dates,
@@ -397,4 +397,41 @@ JapanBeforeNewYearsDay = Holiday(
     month=12,
     day=31,
     observance=sunday_to_monday,
+)
+
+# Only the morning session was held on the first and last trading days of the year until 2009-12-29, see jpx.py.
+# Until January 1989 a first or last trading day on a Saturday was a Saturday session, so no weekday was a half day.
+JapanFirstTradingDayUntil1989 = Holiday(
+    name="First Trading Day of the Year",
+    month=1,
+    day=4,
+    observance=sunday_to_monday,
+    start_date="1949-05-16",  # the exchange reopened on this day
+    end_date="1989-01-31",
+)
+
+JapanFirstTradingDay1990To2009 = Holiday(
+    name="First Trading Day of the Year",
+    month=1,
+    day=4,
+    observance=next_monday,
+    start_date="1990-01-01",
+    end_date="2009-12-31",
+)
+
+JapanLastTradingDayUntil1988 = Holiday(
+    name="Last Trading Day of the Year",
+    month=12,
+    day=28,
+    start_date="1949-05-16",
+    end_date="1988-12-31",
+)
+
+JapanLastTradingDay1989To2008 = Holiday(
+    name="Last Trading Day of the Year",
+    month=12,
+    day=30,
+    observance=previous_friday,
+    start_date="1989-01-01",
+    end_date="2008-12-31",
 )

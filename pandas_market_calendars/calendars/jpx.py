@@ -120,3 +120,21 @@ class JPXExchangeCalendar(MarketCalendar):
                 JapanBeforeNewYearsDay,
             ]
         )
+
+    @property
+    def special_closes(self) -> list[Any]:
+        # Half-day trading on the first and last trading days of the year was abolished on 2009-12-30:
+        # https://www.jpx.co.jp/english/equities/trading/domestic/tvdivq0000006blj-att/tradinghours_eg.pdf
+        return [
+            (
+                time(11),
+                AbstractHolidayCalendar(
+                    rules=[
+                        JapanFirstTradingDayUntil1989,
+                        JapanFirstTradingDay1990To2009,
+                        JapanLastTradingDayUntil1988,
+                        JapanLastTradingDay1989To2008,
+                    ]
+                ),
+            )
+        ]
