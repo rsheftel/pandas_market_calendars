@@ -103,26 +103,21 @@ def mark_session(
 
     start = timestamps[0]
     end = timestamps[-1]
-    # The schedule index holds local dates. Midnight may be missing or ambiguous in the timezone.
-    start_date = start.tz_localize(None).normalize()
-    end_date = end.tz_localize(None).normalize()
     first_open = schedule.iloc[0, 0]
     if start < first_open:
+        start_date = start.tz_localize(None).normalize()
         raise ValueError(f"Insufficient Schedule. Needed Start-Time: {start_date}. Schedule starts at: {first_open}")
     if end > schedule.iloc[-1, -1]:
+        end_date = end.tz_localize(None).normalize()
         raise ValueError(
             f"Insufficient Schedule. Needed End-Time: {end_date}. Schedule ends at: {schedule.iloc[-1, -1]}"
         )
 
-    lte_end = schedule.index <= end_date
-    gte_start = schedule.index >= start_date
-
-    # Shift both by 1 to keep an extra row on either end if available. Needed in some edge cases.
-    gte_start = np.append(gte_start, True)[1:]  # Shifts gte_start by one to the left.
-    lte_end = np.insert(lte_end, 0, True)[:-1]  # Shifts lte_end by one to the right.
-
-    # Trim the schedule to match the timeframe covered by the given timeseries
-    schedule = schedule[gte_start & lte_end]
+    # Trading dates can be days away from the timestamps in another timezone.
+    # Keep one row on each side of the overlapping sessions to cover gaps and shared boundaries.
+    first = schedule.iloc[:, -1].searchsorted(start, side="left")
+    last = schedule.iloc[:, 0].searchsorted(end, side="right")
+    schedule = schedule.iloc[max(0, first - 1) : last + 1]
 
     backfilled_map = DEFAULT_LABEL_MAP | label_map
     mapped_labels = [backfilled_map[label] for label in session_labels]

@@ -358,3 +358,14 @@ def test_mark_session_closed_before_trimmed_schedule() -> None:
     timestamps = pd.DatetimeIndex(["2025-01-02 23:33"], tz="Pacific/Pago_Pago").tz_convert("Pacific/Kiritimati")
 
     assert mcal.mark_session(schedule, timestamps).tolist() == ["closed"]
+
+
+def test_mark_session_after_hours_in_another_timezone() -> None:
+    # The January 8 session opens on January 7 in Taipei, still January 6 in Los Angeles.
+    schedule = mcal.get_calendar("TAIFEX").schedule(
+        "2025-01-06", "2025-01-10", market_times=["market_open", "market_close"]
+    )
+    timestamps = pd.DatetimeIndex(["2025-01-06 23:00", "2025-01-06 23:30"], tz="America/Los_Angeles")
+
+    assert mcal.mark_session(schedule, timestamps).tolist() == ["closed", "rth"]
+    assert mcal.mark_session(schedule, timestamps, closed="left").tolist() == ["rth", "rth"]
