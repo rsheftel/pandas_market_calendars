@@ -296,7 +296,7 @@ USIndependenceDayAfter2014 = Holiday(
 
 # Necessary for equities and crypto
 def previous_workday_if_july_4th_is_tue_to_fri(dt: Any) -> datetime.datetime | None:
-    july4th = datetime.datetime(dt.year, 7, 4)
+    july4th = datetime.datetime(dt.year, 7, 4, tzinfo=getattr(dt, "tzinfo", None))
     if july4th.weekday() in (1, 2, 3, 4):
         return july4th - datetime.timedelta(days=1)
     # else None
