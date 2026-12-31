@@ -828,7 +828,9 @@ def _calc_time_series(
         # Align the start to a multiple of the timestep after the session's beginning.
         # This is to make the returned DTIndex consistent across all start/end/period settings.
         session_start = session_times.loc[session_times.index[0], "start"]
-        start_aligned = session_start + (ceil((start - session_start) / timestep) * timestep)
+        # When closed is 'right' the first bar is labeled one timestep later, so start is rounded down.
+        align = floor if closed == "right" else ceil
+        start_aligned = session_start + (align((start - session_start) / timestep) * timestep)
         session_times.loc[session_times.index[0], "start"] = start_aligned
     if end is not None and end < session_times.loc[session_times.index[-1], "end"]:
         # Align the end to the timestep grid of the last session, the one being trimmed.
