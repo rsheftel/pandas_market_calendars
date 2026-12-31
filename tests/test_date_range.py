@@ -39,6 +39,17 @@ def test_date_range_empty_slice_keeps_schedule_dtype() -> None:
     assert_index_equal(result, pd.DatetimeIndex([], dtype=schedule["market_open"].dtype))
 
 
+@pytest.mark.parametrize("closed", ["left", "right", "both", None])
+@pytest.mark.parametrize("start, first_bar", [("09:31", "09:37"), ("09:45", "09:51")])
+def test_date_range_start_within_session(closed: str | None, start: str, first_bar: str) -> None:
+    schedule = mcal.get_calendar("NYSE").schedule("2025-12-10", "2025-12-10", tz="America/New_York")
+
+    result = mcal.date_range(schedule, "7min", closed=closed, start=f"2025-12-10 {start}", periods=3)
+
+    expected = pd.date_range(f"2025-12-10 {first_bar}", periods=3, freq="7min", tz="America/New_York")
+    assert_index_equal(result, expected, check_freq=False)
+
+
 @pytest.mark.parametrize("timezone", ["UTC", "America/New_York", "Europe/Berlin"])
 @pytest.mark.parametrize("numeric_bound", ["start", "end"])
 def test_date_range_posix_bounds(timezone: str, numeric_bound: str) -> None:
