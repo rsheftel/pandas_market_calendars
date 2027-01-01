@@ -2194,3 +2194,81 @@ def test_date_range_htf_weeks_skip_fully_closed_weeks():
     actual = date_range_htf(tokyo, "1W", None, "2019-05-31", 5, closed="left")
     expected = ["2019-04-22", "2019-05-07", "2019-05-13", "2019-05-20", "2019-05-27"]
     pd.testing.assert_index_equal(actual, pd.DatetimeIndex(expected).as_unit("ns"))
+
+
+def test_date_range_htf_weekly_right_periods_skip_out_of_bounds_rolls():
+    # Multi-day holidays spanning a weekly anchor roll backward before start.
+    sse = mcal.get_calendar("SSE")
+    jpx = mcal.get_calendar("JPX")
+    xshg = mcal.get_calendar("XSHG").holidays()
+    xtks = mcal.get_calendar("XTKS").holidays()
+
+    actual_sse_sun = sse.date_range_htf("1W", start="2024-02-10", periods=2, closed="right", day_anchor="SUN")
+    pd.testing.assert_index_equal(actual_sse_sun, pd.DatetimeIndex(["2024-02-23", "2024-03-01"]).as_unit("ns"))
+
+    actual_sse_feb09 = sse.date_range_htf("1W", start="2024-02-09", periods=2, closed="right", day_anchor="SUN")
+    pd.testing.assert_index_equal(actual_sse_feb09, pd.DatetimeIndex(["2024-02-23", "2024-03-01"]).as_unit("ns"))
+
+    actual_xshg_sat = date_range_htf(xshg, "1W", start="2024-02-09", periods=2, closed="right", day_anchor="SAT")
+    pd.testing.assert_index_equal(actual_xshg_sat, pd.DatetimeIndex(["2024-02-23", "2024-03-01"]).as_unit("ns"))
+
+    actual_jpx_mon = jpx.date_range_htf("1W", start="2019-04-28", periods=2, closed="right", day_anchor="MON")
+    pd.testing.assert_index_equal(actual_jpx_mon, pd.DatetimeIndex(["2019-05-13", "2019-05-20"]).as_unit("ns"))
+
+    actual_jpx_sun = jpx.date_range_htf("1W", start="2019-04-27", periods=2, closed="right", day_anchor="SUN")
+    pd.testing.assert_index_equal(actual_jpx_sun, pd.DatetimeIndex(["2019-05-10", "2019-05-17"]).as_unit("ns"))
+
+    actual_xtks_sun = date_range_htf(xtks, "1W", start="2019-04-27", periods=2, closed="right", day_anchor="SUN")
+    pd.testing.assert_index_equal(actual_xtks_sun, pd.DatetimeIndex(["2019-05-10", "2019-05-17"]).as_unit("ns"))
+
+    # start + end must agree with start + periods
+    pd.testing.assert_index_equal(
+        jpx.date_range_htf("1W", start="2019-04-28", end="2019-05-20", closed="right", day_anchor="MON"),
+        pd.DatetimeIndex(["2019-05-13", "2019-05-20"]).as_unit("ns"),
+    )
+
+
+def test_date_range_htf_weekly_left_periods_skip_out_of_bounds_rolls():
+    # Multi-day holidays spanning a weekly anchor roll forward past end.
+    sse = mcal.get_calendar("SSE")
+    jpx = mcal.get_calendar("JPX")
+    xshg = mcal.get_calendar("XSHG").holidays()
+    xtks = mcal.get_calendar("XTKS").holidays()
+
+    actual_sse_sun = sse.date_range_htf("1W", end="2024-02-18", periods=2, closed="left", day_anchor="SUN")
+    pd.testing.assert_index_equal(actual_sse_sun, pd.DatetimeIndex(["2024-01-29", "2024-02-05"]).as_unit("ns"))
+
+    actual_sse_sat = sse.date_range_htf("1W", end="2024-02-17", periods=2, closed="left", day_anchor="SAT")
+    pd.testing.assert_index_equal(actual_sse_sat, pd.DatetimeIndex(["2024-01-29", "2024-02-05"]).as_unit("ns"))
+
+    actual_xshg_fri = date_range_htf(xshg, "1W", end="2024-02-16", periods=2, closed="left", day_anchor="FRI")
+    pd.testing.assert_index_equal(actual_xshg_fri, pd.DatetimeIndex(["2024-01-26", "2024-02-02"]).as_unit("ns"))
+
+    actual_jpx_sun = jpx.date_range_htf("1W", end="2019-05-06", periods=2, closed="left", day_anchor="SUN")
+    pd.testing.assert_index_equal(actual_jpx_sun, pd.DatetimeIndex(["2019-04-15", "2019-04-22"]).as_unit("ns"))
+
+    actual_xtks_sat = date_range_htf(xtks, "1W", end="2019-05-04", periods=2, closed="left", day_anchor="SAT")
+    pd.testing.assert_index_equal(actual_xtks_sat, pd.DatetimeIndex(["2019-04-15", "2019-04-22"]).as_unit("ns"))
+
+    # start + end must agree with end + periods
+    pd.testing.assert_index_equal(
+        jpx.date_range_htf("1W", start="2019-04-15", end="2019-05-06", closed="left", day_anchor="SUN"),
+        pd.DatetimeIndex(["2019-04-15", "2019-04-22"]).as_unit("ns"),
+    )
+
+
+def test_date_range_htf_monthly_periods_skip_closed_month_roll():
+    # Synthetic calendar closed across Feb and Mar 2024: Feb 1 rolls forward past end=2024-03-15.
+    feb_mar_holidays = pd.date_range("2024-02-01", "2024-03-31", freq="D")
+    cal = pd.offsets.CustomBusinessDay(holidays=feb_mar_holidays)
+
+    actual_left = date_range_htf(cal, "1M", end="2024-03-15", periods=2, closed="left")
+    pd.testing.assert_index_equal(actual_left, pd.DatetimeIndex(["2023-12-01", "2024-01-01"]).as_unit("ns"))
+
+
+def test_date_range_htf_two_week_stride_starts_on_first_eligible_session():
+    sse = mcal.get_calendar("SSE")
+    forward = sse.date_range_htf("2W", start="2024-02-09", periods=2, closed="right", day_anchor="SUN")
+    backward = sse.date_range_htf("2W", end="2024-02-18", periods=2, closed="left", day_anchor="SUN")
+    pd.testing.assert_index_equal(forward, pd.DatetimeIndex(["2024-02-23", "2024-03-08"]).as_unit("ns"))
+    pd.testing.assert_index_equal(backward, pd.DatetimeIndex(["2024-01-22", "2024-02-05"]).as_unit("ns"))
