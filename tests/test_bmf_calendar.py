@@ -70,6 +70,19 @@ def test_2014_world_cup_opening_day():
     assert [d.strftime("%Y-%m-%d") for d in sessions] == ["2014-06-10", "2014-06-11", "2014-06-13"]
 
 
+def test_ash_wednesday_opens_at_1300():
+    schedule = BMFExchangeCalendar().schedule("2025-02-28", "2025-03-06", tz="America/Sao_Paulo")
+    assert {day.strftime("%Y-%m-%d"): open_.strftime("%H:%M") for day, open_ in schedule["market_open"].items()} == {
+        "2025-02-28": "10:00",
+        "2025-03-05": "13:00",
+        "2025-03-06": "10:00",
+    }
+
+    for date in ["2009-02-25", "2026-02-18"]:
+        schedule = BMFExchangeCalendar().schedule(date, date, tz="America/Sao_Paulo")
+        assert schedule["market_open"].iloc[0] == pd.Timestamp(date + " 13:00", tz="America/Sao_Paulo")
+
+
 def test_close_follows_new_york_daylight_saving_time():
     # last day with the old hours and first day with the new ones, each time
     schedule = BMFExchangeCalendar().schedule("2019-10-01", "2026-12-22", tz="America/Sao_Paulo")

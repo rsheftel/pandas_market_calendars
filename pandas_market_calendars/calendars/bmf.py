@@ -220,7 +220,7 @@ class BMFExchangeCalendar(MarketCalendar):
 
     @property
     def special_opens(self) -> list[Any]:
-        return [(time(13, 1), AbstractHolidayCalendar(rules=[QuartaCinzas]))]
+        return [(time(13), AbstractHolidayCalendar(rules=[QuartaCinzas]))]
 
     @property
     def special_closes_adhoc(self) -> list[Any]:
