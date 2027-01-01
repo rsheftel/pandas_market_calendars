@@ -1155,43 +1155,18 @@ def _cal_WMQY_range(
             _dr_start = normalized_start if start <= roll_func(normalized_start) else start
 
         if end is not None:
-            if periods is not None and start is None:
-                # When computing periods from end, we need to ensure the end date aligns
-                # with the frequency boundary. If end is before the first trading day of
-                # its period, use the previous period's start to get correct period count.
-                normalized_end = end.to_period(grouping_period).start_time
-                _dr_end = (
-                    (end.to_period(grouping_period) - 1).start_time
-                    if end < roll_func(normalized_end)
-                    else normalized_end
-                )
-                # For weekly frequency, the grouping_period boundary (e.g., Sunday for W-SAT start)
-                # already aligns with the freq boundary (W-SUN), so no adjustment needed here.
-            elif periods is not None:
-                normalized_end = end.to_period(grouping_period).start_time
-                _dr_end = (
-                    normalized_end - pd.Timedelta("1D")  # Shift into preceding group
-                    if end < roll_func(normalized_end)
-                    else cb_day.rollback(end)
-                )
-            else:
-                _dr_end = cb_day.rollback(end)
+            # Anchor the stride to an actual session before choosing period starts.
+            # A long closure can span more than one period.
+            _dr_end = cb_day.rollback(end)
 
     else:
         roll_func = cb_day.rollback
         # A weekly anchor (e.g. Sunday for W-SUN) is the day after its grouping period ends (e.g. Saturday for W-SAT)
-        # and may be an open day, so the period count checks compare against the anchor day, not the period end.
+        # and may be an open day, so the end bound must be compared against the anchor day.
         anchor_shift = pd.Timedelta("1D") if "W-" in freq else pd.Timedelta(0)
         if start is not None:
-            if periods is not None:
-                normalized_start = start.to_period(grouping_period).end_time.normalize() + anchor_shift
-                _dr_start = (
-                    normalized_start + pd.Timedelta("1D")  # Shift into trailing group
-                    if start > roll_func(normalized_start)
-                    else cb_day.rollforward(start)
-                )
-            else:
-                _dr_start = cb_day.rollforward(start)
+            # Rolling the first session forward keeps the first period end in range.
+            _dr_start = cb_day.rollforward(start)
 
         if end is not None:
             normalized_end = end.to_period(grouping_period).end_time.normalize()
