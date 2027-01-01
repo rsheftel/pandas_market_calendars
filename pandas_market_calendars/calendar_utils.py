@@ -183,8 +183,27 @@ def merge_schedules(schedules: list[pd.DataFrame], how: Literal["outer", "inner"
 
 
 def is_single_observance(holiday: "Holiday") -> pd.Timestamp | None:
-    "Returns the Date of the Holiday if it is only observed once, None otherwise."
-    return holiday.start_date if holiday.start_date == holiday.end_date else None
+    """
+    Return the date of the holiday if it is observed once, otherwise None.
+
+    :param holiday: Holiday rule to inspect.
+    :return: The single observed timestamp, or ``None`` if recurring or not observed on its bounds.
+    """
+    if holiday.start_date is not None and holiday.start_date == holiday.end_date:
+        date = holiday.start_date
+        if (
+            holiday.month == date.month
+            and holiday.day == date.day
+            and holiday.year in (None, date.year)
+            and holiday.days_of_week is None
+            and holiday.offset is None
+            and holiday.observance is None
+            and getattr(holiday, "exclude_dates", None) is None
+        ):
+            return date
+        dates = holiday.dates(date, date)
+        return dates[0] if len(dates) == 1 else None
+    return None
 
 
 def all_single_observance_rules(calendar: "AbstractHolidayCalendar") -> list[pd.Timestamp] | None:

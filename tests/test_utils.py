@@ -358,3 +358,95 @@ def test_mark_session_closed_before_trimmed_schedule() -> None:
     timestamps = pd.DatetimeIndex(["2025-01-02 23:33"], tz="Pacific/Pago_Pago").tz_convert("Pacific/Kiritimati")
 
     assert mcal.mark_session(schedule, timestamps).tolist() == ["closed"]
+
+
+def test_is_single_observance_respects_rule_filters():
+    from pandas.tseries.holiday import Holiday, sunday_to_monday
+    from pandas.tseries.offsets import DateOffset
+
+    from pandas_market_calendars import calendar_utils as u
+
+    # Arrange
+    active = Holiday("ThuActive", month=5, day=2, start_date="2024-05-02", end_date="2024-05-02", days_of_week=(3,))
+    wrong_dow = Holiday(
+        "ThuWrongDow", month=5, day=2, start_date="2024-05-02", end_date="2024-05-02", days_of_week=(0,)
+    )
+    observed = Holiday(
+        "SunObs", month=5, day=5, start_date="2024-05-05", end_date="2024-05-05", observance=sunday_to_monday
+    )
+    shifted = Holiday(
+        "MonOffset", month=5, day=6, start_date="2024-05-06", end_date="2024-05-06", offset=DateOffset(days=1)
+    )
+    # Act & Assert
+    assert u.is_single_observance(active) == pd.Timestamp("2024-05-02")
+    assert u.is_single_observance(wrong_dow) is None
+    assert u.is_single_observance(observed) is None
+    assert u.is_single_observance(shifted) is None
+
+
+def test_all_single_observance_rules_rejects_excluded_single_day_rule():
+    from pandas.tseries.holiday import AbstractHolidayCalendar, Holiday
+
+    from pandas_market_calendars import calendar_utils as u
+
+    # Arrange
+    cal = AbstractHolidayCalendar(
+        rules=[
+            Holiday("ThuActive", month=5, day=2, start_date="2024-05-02", end_date="2024-05-02", days_of_week=(3,)),
+            Holiday("FriWrongDow", month=5, day=3, start_date="2024-05-03", end_date="2024-05-03", days_of_week=(0,)),
+        ]
+    )
+
+    # Act
+    single = u.all_single_observance_rules(cal)
+    actual = cal.holidays("2024-05-01", "2024-05-08")
+
+    # Assert
+    assert single is None
+    pd.testing.assert_index_equal(actual, pd.DatetimeIndex(["2024-05-02"]).as_unit("ns"))
+
+
+def test_schedule_special_closes_respects_single_day_rule_filters(monkeypatch):
+    from pandas.tseries.holiday import AbstractHolidayCalendar, Holiday, sunday_to_monday
+    from pandas.tseries.offsets import DateOffset
+
+    # Arrange
+    special_cal = AbstractHolidayCalendar(
+        rules=[
+            Holiday("ThuActive", month=5, day=2, start_date="2024-05-02", end_date="2024-05-02", days_of_week=(3,)),
+            Holiday("FriWrongDow", month=5, day=3, start_date="2024-05-03", end_date="2024-05-03", days_of_week=(0,)),
+            Holiday(
+                "SunObs", month=5, day=5, start_date="2024-05-05", end_date="2024-05-05", observance=sunday_to_monday
+            ),
+            Holiday(
+                "MonOffset", month=5, day=6, start_date="2024-05-06", end_date="2024-05-06", offset=DateOffset(days=1)
+            ),
+        ]
+    )
+
+    monkeypatch.setattr(
+        NYSEExchangeCalendar, "_regmeta_class_registry", NYSEExchangeCalendar._regmeta_class_registry.copy()
+    )
+
+    class _TstFilteredCloseNYSE(NYSEExchangeCalendar):
+        aliases = []
+
+        @property
+        def name(self):
+            return "_TstFilteredCloseNYSE"
+
+        @property
+        def special_closes(self):
+            return [(datetime.time(13), special_cal)]
+
+    cal = _TstFilteredCloseNYSE()
+
+    # Act
+    schedule = cal.schedule("2024-05-01", "2024-05-08", tz=cal.tz)
+    early = cal.early_closes(schedule)
+
+    # Assert
+    assert list(early.index) == [pd.Timestamp("2024-05-02")]
+    assert schedule.loc[pd.Timestamp("2024-05-02"), "market_close"].hour == 13
+    for day in ("2024-05-03", "2024-05-06", "2024-05-07"):
+        assert schedule.loc[pd.Timestamp(day), "market_close"].hour == 16
