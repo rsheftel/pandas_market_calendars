@@ -2632,6 +2632,11 @@ additional columns in the schedule() DataFrame
 
 
 
+For futures schedules, ``date_range`` also excludes the gap from ``night_close``
+to ``day_open`` and the morning pause from ``pause_start`` to ``pause_end``
+from regular trading hours. Keep both columns of each pair in the schedule.
+``mark_session`` labels the overnight gap as ``closed`` and the pause as ``break``.
+
 The date_range() properly accounts for the breaks
 
 .. code:: python

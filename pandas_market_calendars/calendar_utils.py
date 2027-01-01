@@ -31,6 +31,21 @@ DateRangeInput = str | pd.Timestamp | int | float
 SessionPair = tuple[str, str]
 
 
+def _rth_intervals(columns: set[str], end: str) -> list[tuple[str, SessionPair]]:
+    """Split trading before lunch (or the close) at complete pairs of futures session boundaries."""
+    start = "market_open"
+    label = "rth_pre_break" if end == "break_start" else "rth"
+    intervals: list[tuple[str, SessionPair]] = []
+    if {start, end}.issubset(columns):
+        for stop, resume, gap in (("night_close", "day_open", "closed"), ("pause_start", "pause_end", "break")):
+            if {stop, resume}.issubset(columns):
+                intervals.append((label, (start, stop)))
+                intervals.append((gap, (stop, resume)))
+                start = resume
+    intervals.append((label, (start, end)))
+    return intervals
+
+
 def mark_session(
     schedule: pd.DataFrame,
     timestamps: pd.DatetimeIndex,
@@ -85,12 +100,12 @@ def mark_session(
             session_labels.append(session)
 
     _extend_statement("pre", {"pre", "market_open"})
-    if {"break_start", "break_end"}.issubset(columns):
-        _extend_statement("rth_pre_break", {"market_open", "break_start"})
+    has_break = {"break_start", "break_end"}.issubset(columns)
+    for label, pair in _rth_intervals(columns, "break_start" if has_break else "market_close"):
+        _extend_statement(label, set(pair))
+    if has_break:
         _extend_statement("break", {"break_start", "break_end"})
         _extend_statement("rth_post_break", {"break_end", "market_close"})
-    else:
-        _extend_statement("rth", {"market_open", "market_close"})
     _extend_statement("post", {"market_close", "post"})
 
     # ---- ---- ---- Error Check ---- ---- ----
@@ -535,17 +550,22 @@ def _make_session_list(
             missing_sess.update({session})
             missing_cols.update(set(parts) - columns)
 
+    def _extend_trading(session: str, end: str) -> None:
+        for label, pair in _rth_intervals(columns, end):
+            if label in ("rth", "rth_pre_break"):
+                _extend_statement(session, pair)
+
     # Append session_start, session_end for each desired session *in session order*
     _extend_statement("pre", ("pre", "market_open"))
     if {"break_start", "break_end"}.issubset(columns):
         # If the schedule has breaks then sub-divide RTH into pre & post break sessions
         if "RTH" in sessions:
             sessions = sessions - {"RTH"} | {"pre_break", "post_break"}
-        _extend_statement("pre_break", ("market_open", "break_start"))
+        _extend_trading("pre_break", "break_start")
         _extend_statement("break", ("break_start", "break_end"))
         _extend_statement("post_break", ("break_end", "market_close"))
     else:
-        _extend_statement("RTH", ("market_open", "market_close"))
+        _extend_trading("RTH", "market_close")
     _extend_statement("post", ("market_close", "post"))
 
     # Closed can mean [close, open], [close, pre], [pre, post], or [post, open] Adjust accordingly
