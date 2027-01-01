@@ -607,24 +607,34 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
         :param tz: time zone in either string or pytz.timezone
         :return: DatetimeIndex of valid business days
         """
-        days = pd.date_range(start_date, end_date, freq=self.holidays(), normalize=True, tz=tz)
+        start, end = pd.Timestamp(start_date), pd.Timestamp(end_date)
+        if pd.isna(start) or pd.isna(end):
+            raise ValueError("Both start and end dates are required")
+        if start.tz is not None or end.tz is not None:
+            # Validate the time zones before stripping them. Normalizing an
+            # aware timestamp first can itself fail at a midnight transition.
+            bounds = pd.date_range(start, end, periods=2, tz=tz, nonexistent="shift_forward", ambiguous=False)
+            tz = bounds.tz
+            start, end = bounds.tz_localize(None)
+        start, end = start.normalize(), end.normalize()
+        days = pd.date_range(start, end, freq=self.holidays(), tz=tz, nonexistent="shift_forward", ambiguous=False)
+        if days.tz is not None and str(days.tz) != "UTC" and (days.hour != 0).any():
+            # Shifting a nonexistent midnight must not invent a session on a different date.
+            expected = pd.date_range(start, end, freq=self.holidays())
+            if not days.tz_localize(None).normalize().equals(expected):
+                raise ValueError("A trading date does not exist in the requested time zone")
         sessions = self.adhoc_sessions
-        if not sessions:
-            return days
-
-        bound_days = pd.date_range(start_date, end_date, freq="D", normalize=True, tz=tz)
-        if bound_days.empty:
-            return days
-
-        adhoc = pd.DatetimeIndex(sessions).normalize()
-        if adhoc.tz is not None:
-            adhoc = adhoc.tz_localize(None)
-        if days.tz is not None:
-            adhoc = adhoc.tz_localize(days.tz, nonexistent="shift_forward", ambiguous=False)
-        adhoc = adhoc[(adhoc >= bound_days[0]) & (adhoc <= bound_days[-1])]
-        if adhoc.empty:
-            return days
-        return days.union(adhoc).sort_values()
+        if sessions:
+            adhoc = pd.DatetimeIndex(sessions).tz_localize(None).normalize()
+            adhoc = adhoc[(adhoc >= start) & (adhoc <= end)]
+            if not adhoc.empty:
+                if days.tz is not None:
+                    localized = adhoc.tz_localize(days.tz, nonexistent="shift_forward", ambiguous=False)
+                    if not localized.tz_localize(None).normalize().equals(adhoc):
+                        raise ValueError("A trading date does not exist in the requested time zone")
+                    adhoc = localized
+                days = days.union(adhoc).sort_values()
+        return days
 
     def _get_market_times(self, start: str, end: str) -> list[str]:
         mts = self._market_times
