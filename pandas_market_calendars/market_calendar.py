@@ -351,6 +351,17 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
         return times[-1][1].replace(tzinfo=self.tz)
 
     def get_time_on(self, market_time: str, date: Any) -> time | None:
+        """
+        Return the market time for a given date, applying any special times.
+
+        When ``market_time`` does not have an explicit special time on ``date``,
+        non-open/close market times are conformed to special ``market_open`` and
+        ``market_close`` times on that date, matching ``schedule(..., force_special_times=True)``.
+
+        :param market_time: Name of the market time (for example ``"market_open"`` or ``"break_end"``).
+        :param date: Date to look up.
+        :return: Local timezone-aware ``datetime.time`` for the requested market time, or ``None`` if absent.
+        """
         times = self.get_time(market_time, all_times=True)
         if times is None:
             return None
@@ -362,6 +373,19 @@ class MarketCalendar(metaclass=MarketCalendarMeta):
             return special.loc[date].tz_convert(self.tz).time().replace(tzinfo=self.tz)
 
         regular_time = self.days_at_time(pd.DatetimeIndex([date]), market_time).iloc[0]
+        if market_time not in ("market_open", "market_close"):
+            special_open = self.special_dates("market_open", date, date, filter_holidays=True)
+            if date in special_open.index:
+                open_time = special_open.loc[date]
+                if regular_time <= open_time:
+                    regular_time = open_time
+
+            special_close = self.special_dates("market_close", date, date, filter_holidays=True)
+            if date in special_close.index:
+                close_time = special_close.loc[date]
+                if regular_time >= close_time:
+                    regular_time = close_time
+
         return regular_time.tz_convert(self.tz).time().replace(tzinfo=self.tz)
 
     def open_time_on(self, date: Any) -> time | None:
